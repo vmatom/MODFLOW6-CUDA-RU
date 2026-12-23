@@ -1,0 +1,11 @@
+* text=auto
+LICENSE text eol=lf
+*.py text eol=lf
+*.cu text eol=lf
+*.c text eol=lf
+*.cmd text eol=crlf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+# Preserve upstream notices byte-for-byte, including original spacing and Markdown underlines.
+licenses/* -text -whitespace conflict-marker-size=32

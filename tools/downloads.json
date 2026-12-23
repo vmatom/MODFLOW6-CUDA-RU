@@ -1,0 +1,128 @@
+{
+  "filelock-3.29.4-py3-none-any.whl": {
+    "sha256": "dac1648087d5115554850d113e7dd8c83ab2d38e3435dde2d4f163847e57b767",
+    "size": 42757,
+    "url": "https://files.pythonhosted.org/packages/13/37/a065dc3bd6e49423a6532c642ca7378d3f467b1ef44c2800c937af7f9739/filelock-3.29.4-py3-none-any.whl"
+  },
+  "fsspec-2026.6.0-py3-none-any.whl": {
+    "sha256": "02e0b71817df9b2169dc30a16832045764def1191b43dcff5bb85bdee212d2a1",
+    "size": 203949,
+    "url": "https://files.pythonhosted.org/packages/e5/22/4222d7ddf3da30f363edaa98e329c2bce6c65497c9cb2810931c8b2c0fbc/fsspec-2026.6.0-py3-none-any.whl"
+  },
+  "hp_suite_18.7.zip": {
+    "files": {
+      "agent_hp.exe": "4854934970e2ce97977633c4e2df880b624ad560bd18911a14f0336f0cfbb8c1",
+      "pest_hp.exe": "57019002997f6235b523aa659897514eec5aa82c833798e0b7b134b92a54fc5b"
+    },
+    "sha256": "1369dcddbaf801851643bc4931738ea4baf57754186c0c37ccd3364f3b52440e",
+    "size": 18222293,
+    "url": "https://s3.amazonaws.com/docs.pesthomepage.org/software/hp_suite_18.7.zip"
+  },
+  "jinja2-3.1.6-py3-none-any.whl": {
+    "sha256": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+    "size": 134899,
+    "url": "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl"
+  },
+  "markupsafe-3.0.3-cp311-cp311-win_amd64.whl": {
+    "sha256": "de8a88e63464af587c950061a5e6a67d3632e36df62b986892331d4620a35c01",
+    "size": 15077,
+    "url": "https://files.pythonhosted.org/packages/83/8a/4414c03d3f891739326e1783338e48fb49781cc915b2e0ee052aa490d586/markupsafe-3.0.3-cp311-cp311-win_amd64.whl"
+  },
+  "meson-1.13.0-py3-none-any.whl": {
+    "sha256": "7a0a42fbad2c72b18cfb78c6149e2005a8c425081380f7c6efdfd724afa389e2",
+    "size": 1142801,
+    "url": "https://files.pythonhosted.org/packages/c3/82/555c6632edbca6b5f76e37f1d82e9120a0bcad0f198a0180b6ed0fdcc10c/meson-1.13.0-py3-none-any.whl"
+  },
+  "mf6.8.2_win64.zip": {
+    "files": {
+      "mf6.8.2_win64/bin/mf6.exe": "09c165cc0b3e0a74f72aac797531817cb1f4bea0303df95acedb2139cf59695d"
+    },
+    "sha256": "a51ea32c0494cf9ea3bde92992bf566d2f47c7a1741e2ac2111615eb6b874692",
+    "size": 133465651,
+    "url": "https://github.com/MODFLOW-ORG/modflow6/releases/download/6.8.2/mf6.8.2_win64.zip"
+  },
+  "modflow6-6.8.2.zip": {
+    "sha256": "564600bc170a24484e6431ded75db4b4c9f0f736e6584801dd3b23d51cf8a169",
+    "size": 20050502,
+    "url": "https://github.com/MODFLOW-ORG/modflow6/archive/refs/tags/6.8.2.zip"
+  },
+  "mpmath-1.3.0-py3-none-any.whl": {
+    "sha256": "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c",
+    "size": 536198,
+    "url": "https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl"
+  },
+  "networkx-3.6.1-py3-none-any.whl": {
+    "sha256": "d47fbf302e7d9cbbb9e2555a0d267983d2aa476bac30e90dfbe5669bd57f3762",
+    "size": 2068504,
+    "url": "https://files.pythonhosted.org/packages/9e/c9/b2622292ea83fbb4ec318f5b9ab867d0a28ab43c5717bb85b0a5f6b3b0a4/networkx-3.6.1-py3-none-any.whl"
+  },
+  "ninja-1.13.2-py3-none-win_amd64.whl": {
+    "sha256": "1293f4078278b70d0ee4b6cc8f3a9e030656c9b2f59909970343c4fe76070118",
+    "size": 311798,
+    "url": "https://files.pythonhosted.org/packages/3f/dd/3766b5f4d32e8a9b97d195496b0b01fbbe2e1a41669dab0cd6492a6ce199/ninja-1.13.2-py3-none-win_amd64.whl"
+  },
+  "numpy-2.4.6-cp311-cp311-win_amd64.whl": {
+    "sha256": "1e254a00cdf42b1e4d5b3d68d33af63268d41340d8885df2ab6470f2e1500147",
+    "size": 12608406,
+    "url": "https://files.pythonhosted.org/packages/c5/31/7fc6239c12bce7e931463251cca4426c465e1876ba3cc785402ef4dd8f4e/numpy-2.4.6-cp311-cp311-win_amd64.whl"
+  },
+  "packaging-26.0-py3-none-any.whl": {
+    "sha256": "b36f1fef9334a5588b4166f8bcd26a14e521f2b55e6b9de3aaa80d3ff7a37529",
+    "size": 74366,
+    "url": "https://files.pythonhosted.org/packages/b7/b9/c538f279a4e237a006a2c98387d081e9eb060d203d8ed34467cc0f0b9b53/packaging-26.0-py3-none-any.whl"
+  },
+  "pest_18.8.zip": {
+    "files": {
+      "parrep.exe": "3a41786907bc7fdcf380fbbe883112371eb07ddb8935eac8b2f0d75eee28accb",
+      "pestchek.exe": "9b0c65f1334641d332118e9668784cf20f2f4608bff2999a5ec074367091b175",
+      "pstopst.exe": "736fe5cd9ffa52a48e93bab01c058758f78071f58cbb7bcec1ddea4b1f8e82c9",
+      "tempchek.exe": "b1d314899f329a7d292ee2c862831a17152ab8fa3eb7c0932f4505e839347e34"
+    },
+    "sha256": "a792d7feb425744978226ec09b00a278af103b04c96e4eba0c0f43121e194bcc",
+    "size": 38231273,
+    "url": "https://s3.amazonaws.com/docs.pesthomepage.org/software/pest_18.8.zip"
+  },
+  "plproc.zip": {
+    "files": {
+      "plproc.exe": "5123001e2e146cef41e8e21dbde0a73820c22f7a87b252b7e03764b13a4fc707"
+    },
+    "sha256": "6fbc5f3c551b94c293fd2496b746cb5153a78fb1b55b790067fea1987b188e71",
+    "size": 4418507,
+    "url": "https://s3.amazonaws.com/docs.pesthomepage.org/software/plproc.zip"
+  },
+  "python.tar.gz": {
+    "sha256": "5a58e2f6b1dae96d8c6494b9d6452ef428498a6513a6097a157a6569f7aeb489",
+    "size": 49197934,
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.11.18%2B20261215-x86_64-pc-windows-msvc-install_only.tar.gz"
+  },
+  "pywin32-312-cp311-cp311-win_amd64.whl": {
+    "sha256": "d11417d84412f859b722fad0841b3614459ed0047f7542d8362e77884f6b6e8a",
+    "size": 6928825,
+    "url": "https://files.pythonhosted.org/packages/35/c4/dcd2d62b5944b6d5db53413a5899016ccd57ffcb7278f3f81655d25d2027/pywin32-312-cp311-cp311-win_amd64.whl"
+  },
+  "scipy-1.17.0-cp311-cp311-win_amd64.whl": {
+    "sha256": "255c0da161bd7b32a6c898e7891509e8a9289f0b1c6c7d96142ee0d2b114c2ea",
+    "size": 36380284,
+    "url": "https://files.pythonhosted.org/packages/52/c8/08629657ac6c0da198487ce8cd3de78e02cfde42b7f34117d56a3fe249dc/scipy-1.17.0-cp311-cp311-win_amd64.whl"
+  },
+  "sympy-1.13.1-py3-none-any.whl": {
+    "sha256": "db36cdc64bf61b9b24578b6f7bab1ecdd2452cf008f34faa33776680c26d66f8",
+    "size": 6189177,
+    "url": "https://files.pythonhosted.org/packages/b2/fe/81695a1aa331a842b582453b605175f419fe8540355886031328089d840a/sympy-1.13.1-py3-none-any.whl"
+  },
+  "torch-2.5.1+cu121-cp311-cp311-win_amd64.whl": {
+    "sha256": "4bcee18f00c43c815efad8efaa3bca584ffdc8d2cd35ef4c44c814f2739d9191",
+    "size": 2449385544,
+    "url": "https://download-r2.pytorch.org/whl/cu121/torch-2.5.1%2Bcu121-cp311-cp311-win_amd64.whl"
+  },
+  "typing_extensions-4.15.0-py3-none-any.whl": {
+    "sha256": "f0fa19c6845758ab08074a0cfa8b7aecb71c999ca73d62883bc25cc018c4e548",
+    "size": 44614,
+    "url": "https://files.pythonhosted.org/packages/18/67/36e9267722cc04a6b9f15c7f3441c2363321a3ea07da7ae0c0707beb2a9c/typing_extensions-4.15.0-py3-none-any.whl"
+  },
+  "winlibs.zip": {
+    "sha256": "3c69305081e4a647144339a936244fcf7d3d9e558319e1ad7be2cd2886d4b6a1",
+    "size": 276414382,
+    "url": "https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip"
+  }
+}
