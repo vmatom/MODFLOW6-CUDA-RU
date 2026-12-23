@@ -4,6 +4,7 @@ LICENSE text eol=lf
 *.cu text eol=lf
 *.c text eol=lf
 *.cmd text eol=crlf
+*.ico binary
 *.md text eol=lf
 *.json text eol=lf
 *.yml text eol=lf

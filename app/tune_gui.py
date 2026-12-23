@@ -7,16 +7,19 @@ from calibration import APP, PY, require
 from pathlib import Path
 from gpu_control import save
 from tune_plan import HOME
+from ui_help import Tips, window_icon
 
 class Tuner(tk.Toplevel):
     def __init__(self,parent,model,apply):
         super().__init__(parent)
+        self.tips=Tips(self)
         self.model=model
         self.commit=apply
         self.title('PEST GPU   •   Автоподбор конфигурации')
         self.geometry(f'{min(1020,self.winfo_screenwidth()-50)}x{min(660,self.winfo_screenheight()-92)}')
         self.minsize(790,540)
         self.transient(parent)
+        window_icon(self)
         self.protocol('WM_DELETE_WINDOW',self.close)
         self.grab_set()
         self.proc=self.folder=self.data=None
@@ -41,12 +44,15 @@ class Tuner(tk.Toplevel):
         for val,name in [('system','Тест системы'),('model','Выбранная модель')]:
             w=ttk.Radiobutton(opts,text=name,value=val,variable=self.mode,command=self.reset)
             w.pack(side='left',padx=(0,14))
+            self.tips.attach('system' if val=='system' else 'model_test',w)
             if val=='model' and not model:w.configure(state='disabled')
             else:self.inputs.append(w)
         for text,v,upper,lo in [('Параметров до',self.count,48,2),('Лимит, мин',self.minutes,60,1)]:
-            ttk.Label(opts,text=text).pack(side='left',padx=(10,6))
+            label=ttk.Label(opts,text=text)
+            label.pack(side='left',padx=(10,6))
             w=ttk.Spinbox(opts,textvariable=v,from_=lo,to=upper,width=4)
             w.pack(side='left')
+            self.tips.attach('count' if v is self.count else 'minutes',label,w)
             self.inputs.append(w)
             v.trace_add('write',self.reset)
         def line(v,**kw):

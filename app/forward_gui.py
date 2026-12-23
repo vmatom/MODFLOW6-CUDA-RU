@@ -29,6 +29,8 @@ class Direct(tk.Toplevel):
         super().__init__(parent)
         self.title('MODFLOW 6   •   Прямой расчёт')
         self.transient(parent)
+        from ui_help import window_icon
+        window_icon(self)
         self.geometry('870x'+str(min(590,self.winfo_screenheight()-95)))
         self.minsize(745,510)
         self.protocol('WM_DELETE_WINDOW',self.close)

@@ -1,5 +1,6 @@
 from pathlib import Path
 from forecast import forecast
+from ui_help import application_window
 import tkinter as tk
 from tkinter import ttk,messagebox
 from gpu_control import request,control,set_paused,pause_seconds
@@ -25,7 +26,7 @@ if len(sys.argv)>2:
     import win32api,win32event
     try:owner=win32api.OpenProcess(0x100000,False,int(sys.argv[2]))
     except win32api.error:owner=False
-root=tk.Tk()
+root=application_window()
 lanes=settings.get('batch_lanes',2 if settings.get('async_batches') else 1)
 mode_name=f'   •   Асинхронно ×{lanes}' if lanes>1 else ''
 root.title('PEST GPU   |   '+Path(settings['pst']).stem+mode_name+'   •   Ход калибровки')

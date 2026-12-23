@@ -14,6 +14,8 @@ class Export(tk.Toplevel):
         super().__init__(root)
         self.title('Экспорт откалиброванной модели')
         self.transient(root)
+        from ui_help import window_icon
+        window_icon(self)
         self.grab_set()
         self.proc=self.temp=self.ready=None
         self.forward=forward

@@ -31,6 +31,8 @@ class Tracking(tk.Toplevel):
         super().__init__(parent)
         self.title('MODFLOW 6   •   Трассировка частиц')
         self.transient(parent)
+        from ui_help import window_icon
+        window_icon(self)
         self.grab_set()
         self.protocol('WM_DELETE_WINDOW',self.close)
         self.flow=tk.StringVar(value=str(flow or ''))

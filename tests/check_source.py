@@ -20,6 +20,16 @@ def main():
         for source in (ROOT / folder).glob("*.py"):
             compile(source.read_text("utf-8"), source.name, "exec")
     refs = json.loads((ROOT / "tools/reference-sha256.json").read_text("ascii"))
+    icon = (ROOT / "app/msgeo.ico").read_bytes()
+    if hashlib.sha256(icon).hexdigest() != "0703cf618651faa8b26960a2b19ce0e386df09ce5e24f9041d0afb3d97884de9":
+        raise ValueError("MS GEO icon SHA-256")
+    help_source = ast.parse((ROOT / "app/ui_help.py").read_text("utf8"))
+    tips = next(ast.literal_eval(n.value) for n in help_source.body if isinstance(n, ast.Assign)
+                and getattr(n.targets[0], "id", "") == "HELP")
+    topics = set("model pst output iterations agents processes slots trials trust batch lanes width wait "
+                 "standby compact adjust start min max system model_test count minutes".split())
+    if set(tips) != topics or any(not title or not body for title, body in tips.values()):
+        raise ValueError("app/ui_help.py")
     if len(refs) != 8 or not all(re.fullmatch("[a-f0-9]{64}", value) for value in refs.values()):
         raise ValueError("Проверьте список внешних программ")
     downloads = json.loads((ROOT / "tools/downloads.json").read_text("ascii"))
