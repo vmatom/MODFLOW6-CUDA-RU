@@ -61,10 +61,10 @@ def main():
         errors.append("Сборка DLL: " + str(exc))
     try:
         import torch
-        print("PyTorch", torch.__version__, "CUDA", torch.version.cuda)
-        v = torch.arange(1, 5, dtype=torch.float64, device="cuda")
-        if float(v.dot(v)) != 30.0:
-            raise RuntimeError("Ошибка скалярного произведения FP64")
+        from cuda_profile import probe
+        from cuda_nvrtc import compiler
+        profile = probe()
+        print("NVRTC", torch.version.cuda, compiler(torch)[1])
         free, total = torch.cuda.mem_get_info()
         print(torch.cuda.get_device_name(), f"{free/2**30:.2f}/{total/2**30:.2f} ГиБ свободно, проверка FP64 пройдена")
         from particle_cuda import compile_kernel

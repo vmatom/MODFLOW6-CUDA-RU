@@ -63,6 +63,8 @@ def main():
     modes = cli.add_mutually_exclusive_group()
     modes.add_argument("--pest", action="store_true", help="также проверить калибровку с двумя агентами и экспорт по шаблону")
     modes.add_argument("--disv", action="store_true", help="проверить прямой расчёт DISV")
+    modes.add_argument("--single", action="store_true", help="PEST с отдельными процессами CUDA")
+    modes.add_argument("--wet", action="store_true", help="Проверить сборку нестационарной DISV")
     args = cli.parse_args()
     app = ROOT / "app"
     sys.path.insert(0, str(app))
@@ -76,13 +78,29 @@ def main():
     folder = Path(tempfile.mkdtemp(dir=base))
     print("Журналы:", folder, flush=True)
     src = folder / "input"
-    config = synthetic(src, 40, 2)
+    side = 50 if args.wet else 40
+    config = synthetic(src, side, 2)
     text = (src / "wells.tpl").read_text("ascii").split("\n", 1)[1]
     for i in (1, 2):
         text = text.replace(f"~w{i:<14}~", str(5 + i))
     (src / "flow.wel").write_text(text, encoding="ascii")
-    if args.disv:
-        as_disv(src, 40)
+    if args.disv or args.wet:
+        as_disv(src, side)
+    if args.wet:
+        def edit(name, old, new):
+            f = src/name
+            text = f.read_text("ascii")
+            check(old in text, f)
+            f.write_text(text.replace(old, new), encoding="ascii")
+        edit("flow.ic", "CONSTANT 60", "CONSTANT 30")
+        edit("flow.chd", " 61\n", " 31\n")
+        edit("flow.chd", " 59\n", " 29\n")
+        edit("flow.npf", "CONSTANT 0", "CONSTANT 1")
+        edit("flow.nam", "END PACKAGES", "  STO6 flow.sto\nEND PACKAGES")
+        (src/"flow.sto").write_text("BEGIN GRIDDATA\n ICONVERT\n  CONSTANT 1\n SS\n  CONSTANT 1e-5\n"
+                                    " SY\n  CONSTANT 0.18\nEND GRIDDATA\nBEGIN PERIOD 1\n"
+                                    " TRANSIENT\nEND PERIOD\n", encoding="ascii")
+        os.environ.update(MF6_AUDIT_WET="1", MF6_WET_ASSEMBLY="1", MF6_TRANSIENT_PCG="1")
     before = snapshot(src)
     heads = {}
     for mode in ("cpu", "gpu"):
@@ -92,6 +110,12 @@ def main():
         check(data["status"] == "done" and data["normal_termination"], data)
         if mode == "gpu":
             check(data["cuda"]["systems"]["FLOW"]["solves"] > 0, data["cuda"])
+            if args.wet:
+                wet = data["cuda"]["assembly"]["unconfined"]
+                pcg = data["cuda"]["transient_pcg"]
+                check(wet["calls"] > 0 and wet["calls"] == wet["checks"] and not wet["fallback"], wet)
+                check(pcg["solves"] > 0, pcg)
+                print("DISV CUDA", wet, pcg)
         with (run / "model/heads.csv").open(encoding="ascii") as stream:
             rows = list(csv.reader(stream))
             check(len(rows) == 2 and len(rows[1]) == 3, rows)
@@ -99,7 +123,7 @@ def main():
         print(mode, data["wall_seconds"], data["balances"], heads[mode], flush=True)
     for cpu, gpu in zip(heads["cpu"], heads["gpu"], strict=True):
         check(math.isfinite(cpu) and math.isfinite(gpu) and abs(cpu - gpu) <= 1e-5, heads)
-    if args.pest:
+    if args.pest or args.single:
         import gui as g
         from export_model import run_fields, export
         def fail(exc):
@@ -110,7 +134,7 @@ def main():
             g.model.set(config["model"])
             g.load(config["pst"])
             g.dest.set(str(folder / "calibration"))
-            g.batch.set(True)
+            g.batch.set(not args.single)
             g.batch_size.set("2")
             g.batch_lanes.set("2")
             g.batch_wait.set("0.05")

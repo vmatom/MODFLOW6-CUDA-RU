@@ -16,6 +16,9 @@ import zipfile
 
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
+sys.path.insert(0, str(ROOT / "app"))
+from cuda_profile import choose, detect
+
 WORK = ROOT / ".bootstrap"
 VENV = ROOT / ".venv"
 BIN = ROOT / "bin"
@@ -32,7 +35,31 @@ LOG = WORK / "install.log"
 STATE = WORK / "ready.json"
 OFFLINE = os.getenv("MF6_OFFLINE") == "1"
 REPAIR = os.getenv("MF6_REPAIR") == "1"
-WHEELS = [name for name in LOCK if name.endswith(".whl")]
+PROFILE = None
+DEVICE = None
+WHEELS = []
+
+
+def select_profile():
+    global PROFILE, DEVICE, WHEELS, LOCK
+    try:
+        DEVICE = detect()
+    except (OSError, RuntimeError) as exc:
+        DEVICE = {"sm": 0}
+        record(f"CUDA недоступна. Проверьте драйвер NVIDIA. Для RTX 50 используйте Start.cmd --cu128. {exc}")
+    try:
+        installed = metadata.version("torch")
+    except metadata.PackageNotFoundError:
+        installed = None
+    PROFILE = choose(os.environ.get("MF6_CUDA", "auto").lower(), DEVICE["sm"], installed)
+    if PROFILE == "cu128":
+        override = json.loads((TOOLS / "cu128.json").read_text("ascii"))
+        LOCK = {k: v for k, v in LOCK.items() if not k.startswith(("torch-", "sympy-"))}
+        LOCK.update(override)
+    WHEELS = [name for name in LOCK if name.endswith(".whl")]
+
+
+
 GIB = 1024 ** 3
 
 
@@ -224,12 +251,14 @@ def native():
 
 
 def fingerprint():
-    files = [TOOLS / "downloads.json", TOOLS / "reference-sha256.json", Path(__file__),
+    files = [TOOLS / "cu128.json", ROOT / "app/cuda_profile.py", TOOLS / "downloads.json", TOOLS / "reference-sha256.json", Path(__file__),
              VENV / "Scripts/pythonw.exe", *(DLL / name for name in LIBS), *(BIN / name for name in EXES)]
     result = {p.relative_to(ROOT).as_posix(): digest(p) for p in files}
+    result.update(profile=PROFILE, device=DEVICE)
     # Detect missing packages and truncated large binaries without reading 4 GiB on every launch.
     site = VENV / "Lib/site-packages"
-    for name in ("torch/__init__.py", "torch/lib/torch_cuda.dll", "numpy/__init__.py",
+    for name in ("torch/__init__.py", "torch/lib/torch_cuda.dll", "torch/lib/nvrtc64_120_0.dll",
+                 f"torch/lib/nvrtc-builtins64_{PROFILE[2:]}.dll", "numpy/__init__.py",
                  "scipy/__init__.py", "win32/win32api.pyd"):
         p = site / name
         if p.exists():
@@ -242,8 +271,13 @@ def ready():
         return False
     try:
         state = json.loads(STATE.read_text("utf8"))
-        return state == fingerprint() and not missing_wheels()
-    except (OSError, ValueError):
+        ok = state.pop("cuda_ok", None)
+        if ok is None or state != fingerprint() or missing_wheels():
+            return False
+        if not ok:
+            print("Проверка CUDA не пройдена. Доступен CPU. Запустите Check.cmd.")
+        return True
+    except (AttributeError, OSError, ValueError):
         return False
 
 
@@ -271,27 +305,30 @@ def install():
         raise RuntimeError("Требуется Python 3.11 x64.")
     if Path(sys.prefix).resolve() != VENV.resolve() or sys.prefix == sys.base_prefix:
         raise RuntimeError("Откройте Start.cmd в этой папке.")
+    select_profile()
+    if "--packages-only" in sys.argv:
+        record(f"PyTorch {PROFILE}   {DEVICE}")
+        python_packages()
+        return
     if ready():
         return
     record(time.strftime("\n%Y-%m-%d %H:%M:%S") + "   MODFLOW 6 CUDA")
+    record(f"PyTorch {PROFILE}   {DEVICE}")
     verify_external()
     python_packages()
     external_programs()
     native()
     record("[5/5] Проверка CUDA и установленных файлов...")
     # A computer without an NVIDIA driver can still run stock CPU simulations.
-    probe = subprocess.run([*PY, "-c", "import torch; print(torch.__version__); "
-                           "assert torch.version.cuda == '12.1'; "
-                           "assert torch.cuda.is_available(); "
-                           "assert float(torch.arange(1, 5, device='cuda', dtype=torch.float64).square().sum()) == 30.; "
-                           "print(torch.cuda.get_device_name())"], capture_output=True)
+    probe = subprocess.run([*PY, ROOT / "app/cuda_profile.py", PROFILE], capture_output=True)
     record((probe.stdout + probe.stderr).decode("utf8", errors="replace"), False)
     if probe.returncode:
+        record((probe.stdout + probe.stderr).decode("utf8", errors="replace").strip().split("\n")[-1])
         record("CUDA недоступна. Можно использовать CPU. Проверьте драйвер NVIDIA и библиотеки Visual C++ с помощью Check.cmd.")
     else:
         record("Проверка CUDA FP64 пройдена")
     temp = STATE.with_suffix(".tmp")
-    temp.write_text(json.dumps(fingerprint(), indent=2), encoding="utf8")
+    temp.write_text(json.dumps(dict(fingerprint(), cuda_ok=not probe.returncode), indent=2), encoding="utf8")
     temp.replace(STATE)
     if not probe.returncode:
         record("Установка завершена.")

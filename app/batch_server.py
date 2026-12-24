@@ -111,7 +111,8 @@ def serve(group,stack,free,lane,stream,seq):
 def main(width,wait=.15,lanes=1,baseline=True):
     if width<1 or not 1<=lanes<=10:raise ValueError('Invalid batch settings')
     torch.set_num_threads(1)
-    torch.cuda.init()
+    from cuda_profile import require_cuda
+    print(require_cuda(torch), flush=True)
     if 'PESTGPU_TUNE_FRACTION' in os.environ:
         torch.cuda.set_per_process_memory_fraction(float(os.environ['PESTGPU_TUNE_FRACTION']))
     free=Queue()

@@ -9,40 +9,20 @@ P=C.c_void_p
 
 
 def compile_kernel(torch):
-    nv=C.WinDLL(str(Path(torch.__file__).parent/'lib/nvrtc64_120_0.dll'))
-    driver=C.WinDLL('nvcuda.dll')
-    source=Path(__file__).with_name('particle_track.cu').read_bytes()
-    prog=P()
-    def check(rc):
-        if rc:raise RuntimeError(f'Ошибка CUDA {rc}')
-    check(nv.nvrtcCreateProgram(C.byref(prog),source,b'particle_track.cu',0,None,None))
-    try:
-        major,minor=torch.cuda.get_device_capability()
-        arch=f'--gpu-architecture=compute_{min(90,major*10+minor)}'.encode()
-        opts=(C.c_char_p*2)(arch,b'--fmad=false')
-        code=nv.nvrtcCompileProgram(prog,2,opts)
-        size=C.c_size_t()
-        if code:
-            nv.nvrtcGetProgramLogSize(prog,C.byref(size))
-            msg=C.create_string_buffer(size.value)
-            nv.nvrtcGetProgramLog(prog,msg)
-            raise RuntimeError(msg.value.decode(errors='replace')[:700])
-        check(nv.nvrtcGetPTXSize(prog,C.byref(size)))
-        ptx=C.create_string_buffer(size.value)
-        check(nv.nvrtcGetPTX(prog,ptx))
-    finally:nv.nvrtcDestroyProgram(C.byref(prog))
-    module=P()
+    from cuda_nvrtc import load, check
+    driver,module=load(torch,Path(__file__).with_name("particle_track.cu"),"--fmad=false")
     fn=P()
-    check(driver.cuModuleLoadData(C.byref(module),ptx))
-    check(driver.cuModuleGetFunction(C.byref(fn),module,b'follow'))
+    try:
+        check(driver.cuModuleGetFunction(C.byref(fn),module,b"follow"),"cuModuleGetFunction: follow")
+    except Exception:
+        driver.cuModuleUnload(module)
+        raise
     return driver,module,fn
 
 
 def compute(c,metrics):
     start=time.perf_counter()
     import torch
-    torch.cuda.init()
-    torch.empty(1,device='cuda')
     driver,module,fn=compile_kernel(torch)
     stream=torch.cuda.current_stream()
     cap=min(4096,2*(c.g['NLAY']+c.g['NROW']+c.g['NCOL'])+10)

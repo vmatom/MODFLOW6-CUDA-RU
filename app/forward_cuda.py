@@ -37,7 +37,8 @@ def main():
     lib.register_solver.argtypes=[Hook]
     lib.register_solver.restype=None
     torch.set_num_threads(1)
-    torch.cuda.init()
+    from cuda_profile import require_cuda
+    device_info = require_cuda(torch)
     device=torch.cuda.get_device_name()
     print('GPU',device,flush=True)
     disv=models[0]['grid']=='DISV6' and len(models)==1
@@ -151,7 +152,7 @@ def main():
             require(check['checks']==wet.calls and max(check['max_a'],check['max_rhs'])<=1.e-9,
                     f"GPU assembly mismatch: {check}")
     require(not failures and step>0,'Не выполнены шаги MODFLOW')
-    save(out/'cuda.json',dict(device=device,steps=step,assembly=report,
+    save(out/'cuda.json',dict(device=device,cuda_profile=device_info,steps=step,assembly=report,
                                transient_pcg=fast.stats if fast is not None else None,
                                tolerance=TOL,peak_allocated_mib=torch.cuda.max_memory_allocated()/2**20))
 

@@ -52,7 +52,7 @@ def model_info(c,folder,check):
 
 def identify(req,folder,spec,check):
     modules={'calibration','worker','engine','pest_cuda','batch_server','batch_solver','batch_client',
-             'batch_matrix','graph_solver','gpu_control','gpu_assembly','listing','multigrid','torch_solver',
+             'cuda_profile','cuda_nvrtc','batch_matrix','graph_solver','gpu_control','gpu_assembly','listing','multigrid','torch_solver',
              'polygon_reader','extract','autotune','tune_check','tune_workload','tune_plan','tune_guard','tune_metrics'}
     engine=digest({*(APP/(m+'.py') for m in modules),*(APP.parent/'app').glob('build/windows/*.dll'),*BIN.glob('*hp.exe'),
                    BIN/'pestchek.exe',Path(sys.base_prefix)/'python311.dll',

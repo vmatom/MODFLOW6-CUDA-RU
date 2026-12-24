@@ -1,6 +1,8 @@
 """Run without a GPU, PEST, MF6 binaries or third-party Python packages."""
 from pathlib import Path
 import ast
+import subprocess
+import sys
 import hashlib
 import json
 import re
@@ -54,6 +56,16 @@ def main():
               for line in src.read_text("utf8").splitlines() if "==" in line and not line.startswith("#")}
     if packages != wanted | {"torch==2.5.1+cu121"}:
         raise ValueError(packages ^ wanted)
+    overrides = json.loads((ROOT / "tools/cu128.json").read_text("ascii"))
+    for name, item in overrides.items():
+        url = urlsplit(item["url"])
+        if (url.scheme != "https" or url.netloc not in hosts or Path(name).name != name
+                or not name.endswith(".whl") or not re.fullmatch("[a-f0-9]{64}", item["sha256"])
+                or item["size"] <= 0 or "files" in item):
+            raise ValueError(name)
+    if {n.split("-")[0]: n.split("-")[1] for n in overrides} != {
+            "torch": "2.11.0+cu128", "sympy": "1.14.0", "setuptools": "80.10.2"} or len(overrides) != 3:
+        raise ValueError("tools/cu128.json")
     runtime = (ROOT / "tools/ensure.cmd").read_text("utf8").replace("%%", "%")
     if downloads["python.tar.gz"]["url"] not in runtime:
         raise ValueError("python.tar.gz")
@@ -67,7 +79,9 @@ def main():
     for name, digest in tools.items():
         if refs[name + ".exe"] != digest.lower():
             raise ValueError(f"Отличается контрольная сумма утилиты {name}")
-    for path in ("app/ies_gui.py", "app/ies_case.py", "app/ies_run.py", "app/ies_report.py",
+    for path in ("app/cuda_profile.py", "app/cuda_nvrtc.py", "Verify-RTX50.cmd", "docs/RTX50.md",
+                 "tests/test_gpu.py", "tests/verify_rtx50.py", "tests/test_profiles.py",
+                 "app/ies_gui.py", "app/ies_case.py", "app/ies_run.py", "app/ies_report.py",
                  "app/ies_bridge.py", "app/ies_worker.py", "tests/make_ies_examples.py", "docs/IES.md",
                  "app/transient_pcg.cu", "app/wet_assembly.cu", "native/patch_wet.py",
                  "app/transient_pcg.py", "app/wet_assembly.py", "CHANGELOG.md",
@@ -76,6 +90,7 @@ def main():
                  "licenses/MODFLOW6-DISCLAIMER.md", "licenses/LGPL-2.1.txt"):
         if not (ROOT / path).stat().st_size:
             raise ValueError(f"Пустой файл {path}")
+    subprocess.run([sys.executable, "-B", "-X", "utf8", str(ROOT / "tests/test_profiles.py")], check=True)
     print("Синтаксис, исходники, уведомления и контрольные суммы утилит проверены.")
 
 

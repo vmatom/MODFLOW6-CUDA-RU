@@ -28,30 +28,8 @@ def _compile(n, width):
 
 
 def compile_nvrtc(source, *flags):
-    nv = C.WinDLL(str(Path(torch.__file__).parent / "lib/nvrtc64_120_0.dll"))
-    driver = C.WinDLL("nvcuda.dll")
-    src = source.read_bytes()
-    prog = P()
-    _check(nv.nvrtcCreateProgram(C.byref(prog), src, source.name.encode(), 0, None, None))
-    try:
-        major, minor = torch.cuda.get_device_capability()
-        options = (C.c_char_p * (1 + len(flags)))(
-            f"--gpu-architecture=compute_{min(90, major*10+minor)}".encode(),
-            *(flag.encode() for flag in flags))
-        size = C.c_size_t()
-        if nv.nvrtcCompileProgram(prog, len(options), options):
-            _check(nv.nvrtcGetProgramLogSize(prog, C.byref(size)))
-            log = C.create_string_buffer(size.value)
-            _check(nv.nvrtcGetProgramLog(prog, log))
-            raise RuntimeError(log.value.decode(errors="replace")[:1200])
-        _check(nv.nvrtcGetPTXSize(prog, C.byref(size)))
-        ptx = C.create_string_buffer(size.value)
-        _check(nv.nvrtcGetPTX(prog, ptx))
-    finally:
-        nv.nvrtcDestroyProgram(C.byref(prog))
-    module = P()
-    _check(driver.cuModuleLoadData(C.byref(module), ptx))
-    return driver, module
+    from cuda_nvrtc import load
+    return load(torch, source, *flags)
 
 
 def pattern(a):

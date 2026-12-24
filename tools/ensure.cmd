@@ -12,7 +12,7 @@ exit /b 0
 set "MF6_PY=.venv\Scripts\python.exe"
 if exist "%MF6_PY%" goto run
 echo [1/5] Подготовка локального окружения Python 3.11...
-echo Первая установка требует около 3,06 ГБ трафика. После прерывания повторите запуск.
+echo Первая установка требует 3,06 или 3,36 ГБ трафика в зависимости от видеокарты.
 if not exist "%MF6_DOWNLOADS%\" mkdir "%MF6_DOWNLOADS%" || exit /b 1
 set "MF6_ARCHIVE=%MF6_DOWNLOADS%\python.tar.gz"
 set "MF6_PY=.bootstrap\python\python.exe"

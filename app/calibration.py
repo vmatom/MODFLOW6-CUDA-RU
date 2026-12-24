@@ -214,7 +214,11 @@ def prepare(c,d,probe=None):
     r=subprocess.run([BIN/'pestchek.exe','fit'],cwd=m,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
     (m/'check.log').write_bytes(r.stdout)
     require(b'No errors encountered' in r.stdout,r.stdout.decode(errors='replace')[:900])
-    if not probe:subprocess.run([PY,'-E','-s','-c',"import torch,scipy,ctypes;torch.cuda.init();print(torch.cuda.get_device_name());[ctypes.CDLL(p) for p in __import__('sys').argv[1:]]",APP.parent/'app/build/windows/libmf6.dll',APP.parent/'app/build/windows/aggregate.dll'],check=True)
+    if not probe:
+        test=subprocess.run([PY,'-I','-B','-X','utf8',APP/'cuda_profile.py','--pest'],
+                            capture_output=True,encoding='utf8',errors='replace')
+        require(test.returncode==0,(test.stderr or test.stdout or 'CUDA / Check.cmd')[-1200:])
+        print(test.stdout.strip(),flush=True)
     print('PESTCHEK OK',flush=True)
 
 def failure(d):

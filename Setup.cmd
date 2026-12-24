@@ -9,9 +9,8 @@ if not exist ".venv\Scripts\python.exe" (
 )
 set "PATH=%~dp0.venv\Scripts;%PATH%"
 python -E -s -c "import sys,tkinter;sys.exit(sys.version_info[:2]!=(3,11) or sys.maxsize<=2**32)" || goto fail
-python -E -s -m pip install --only-binary=:all: -r requirements.txt -r requirements-build.txt || goto fail
-python -E -s -m pip install --only-binary=:all: torch==2.5.1+cu121 --index-url https://download.pytorch.org/whl/cu121 || goto fail
-python -E -s -m pip check || goto fail
+if not defined MF6_DOWNLOADS set "MF6_DOWNLOADS=%LOCALAPPDATA%\MODFLOW6-CUDA\downloads"
+python -I -B -X utf8 tools\bootstrap.py --packages-only || goto fail
 if not exist "bin" mkdir bin
 if not "%~1"=="" (
     python -E -s -X utf8 native\build.py "%~f1" || goto fail

@@ -7,6 +7,10 @@ set "PYTHONPATH="
 set "TCL_LIBRARY="
 set "TK_LIBRARY="
 set "MF6_REPAIR="
+for %%A in ("%~1" "%~2") do (
+    if /i "%%~A"=="--cu128" set "MF6_CUDA=cu128"
+    if /i "%%~A"=="--cu121" set "MF6_CUDA=cu121"
+)
 if /i "%~1"=="--repair" set "MF6_REPAIR=1"
 if /i "%~1"=="--manual" goto ready
 call tools\ensure.cmd

@@ -22,7 +22,8 @@ elif mode in ('torch','torch-bicgstab','torch-assembly','torch-grid','torch-mg',
     from concurrent.futures import ThreadPoolExecutor
     def load_cuda():
         from torch_solver import solve_cuda, torch
-        torch.cuda.init()
+        from cuda_profile import require_cuda
+        print(require_cuda(torch), flush=True)
         import os
         if 'PESTGPU_TUNE_FRACTION' in os.environ:
             torch.cuda.set_per_process_memory_fraction(float(os.environ['PESTGPU_TUNE_FRACTION']))
