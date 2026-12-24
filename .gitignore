@@ -20,6 +20,7 @@ __pycache__/
 *.lib
 *.mod
 *.zip
+!/benchmarks/DISV_480k_5years.zip
 *.7z
 *.tar*
 *.whl

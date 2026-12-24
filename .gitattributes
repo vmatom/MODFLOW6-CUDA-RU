@@ -5,6 +5,7 @@ LICENSE text eol=lf
 *.c text eol=lf
 *.cmd text eol=crlf
 *.ico binary
+benchmarks/DISV_480k_5years.zip binary
 *.md text eol=lf
 *.json text eol=lf
 *.yml text eol=lf
