@@ -83,3 +83,4 @@ __pycache__/
 .idea/
 Thumbs.db
 .DS_Store
+/examples/ies_drn_*/

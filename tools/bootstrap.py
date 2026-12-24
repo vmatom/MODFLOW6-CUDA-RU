@@ -195,6 +195,13 @@ def external_programs():
 def native():
     record("[4/5] Проверка расчётных библиотек...")
     missing = [name for name in LIBS if not (DLL / name).is_file()]
+    # Probe in a child so the existing DLL is unlocked before replacement.
+    if LIBS[0] not in missing:
+        probe = subprocess.run([*PY, "-c",
+            "import ctypes,sys; ctypes.CDLL(sys.argv[1]).register_wet",
+            str(DLL / LIBS[0])], capture_output=True)
+        if probe.returncode:
+            missing.append(LIBS[0])
     if missing:
         src, compiler = fetch("modflow6-6.8.2.zip"), fetch("winlibs.zip")
         record("Сборка MODFLOW 6 с GCC и GFortran. Ход сборки в .bootstrap/install.log.")
@@ -210,9 +217,9 @@ def native():
                          "--jobs", str(min(8, os.cpu_count() or 2))], env)
                 DLL.mkdir(exist_ok=True, parents=True)
                 for name in missing:
-                    (Path(stage) / name).rename(DLL / name)
+                    (Path(stage) / name).replace(DLL / name)
     mf = ctypes.CDLL(str(DLL / LIBS[0]))
-    _ = mf.register_solver, mf.register_assembly, mf.register_disv_reader, mf.register_polygon_probe
+    _ = mf.register_solver, mf.register_assembly, mf.register_wet, mf.register_disv_reader, mf.register_polygon_probe
     _ = ctypes.CDLL(str(DLL / LIBS[1])).aggregate
 
 

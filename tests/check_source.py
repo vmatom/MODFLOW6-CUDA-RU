@@ -17,7 +17,7 @@ def main():
         if "GPL-3.0-only" not in (ROOT / name).read_text("utf8"):
             raise ValueError(f"Нет уведомления о лицензии в {name}")
     for folder in ("app", "tools", "native", "tests"):
-        for source in (ROOT / folder).glob("*.py"):
+        for source in (ROOT / folder).rglob("*.py"):
             compile(source.read_text("utf-8"), source.name, "exec")
     refs = json.loads((ROOT / "tools/reference-sha256.json").read_text("ascii"))
     icon = (ROOT / "app/msgeo.ico").read_bytes()
@@ -67,7 +67,11 @@ def main():
     for name, digest in tools.items():
         if refs[name + ".exe"] != digest.lower():
             raise ValueError(f"Отличается контрольная сумма утилиты {name}")
-    for path in ("native/aggregate.c", "app/particle_track.cu", "Start.cmd", "Results.cmd",
+    for path in ("app/ies_gui.py", "app/ies_case.py", "app/ies_run.py", "app/ies_report.py",
+                 "app/ies_bridge.py", "app/ies_worker.py", "tests/make_ies_examples.py", "docs/IES.md",
+                 "app/transient_pcg.cu", "app/wet_assembly.cu", "native/patch_wet.py",
+                 "app/transient_pcg.py", "app/wet_assembly.py", "CHANGELOG.md",
+                 "native/aggregate.c", "app/particle_track.cu", "Start.cmd", "Results.cmd",
                  "licenses/DAGLIB.txt", "licenses/MODFLOW6-LICENSE.md",
                  "licenses/MODFLOW6-DISCLAIMER.md", "licenses/LGPL-2.1.txt"):
         if not (ROOT / path).stat().st_size:

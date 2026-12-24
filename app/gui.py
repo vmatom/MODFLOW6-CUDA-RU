@@ -336,6 +336,9 @@ def poll():
         if (folder/'excel_error.txt').exists():
             detail.set('Excel не обновлён. Закройте книгу и запустите Results.cmd. Подробности в excel_error.txt.')
 def close():
+    if ies_window is not None and ies_window.winfo_exists():
+        ies_window.close()
+        return
     if tracker is not None and tracker.winfo_exists():
         tracker.close()
         return
@@ -354,6 +357,17 @@ tuner=None
 direct=None
 exporter=None
 tracker=None
+ies_window=None
+def ies_dialog():
+    global ies_window
+    if proc:return
+    if ies_window is not None and ies_window.winfo_exists():
+        ies_window.lift()
+        return
+    try:
+        from ies_gui import IES
+        ies_window=IES(root,model.get(),pst.get(),dest.get())
+    except Exception as exc:error(exc)
 def tracking_dialog():
     global tracker
     if proc:return
@@ -413,6 +427,9 @@ controls.append(autobutton)
 forward_btn=ttk.Button(banner,text='Прямой расчёт…',command=forward_dialog)
 forward_btn.pack(side='right')
 controls.append(forward_btn)
+ies_btn=ttk.Button(banner,text='PEST++ IES…',command=ies_dialog)
+ies_btn.pack(side='right',padx=(0,8))
+controls.append(ies_btn)
 export_btn=ttk.Button(banner,text='Экспорт откалиброванной модели',command=export_dialog)
 export_btn.pack(side='right',padx=(0,8))
 controls.append(export_btn)

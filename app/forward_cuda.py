@@ -2,6 +2,7 @@
 import ctypes as ct
 import json
 import math
+import os
 import time
 import traceback
 from pathlib import Path
@@ -40,11 +41,20 @@ def main():
     device=torch.cuda.get_device_name()
     print('GPU',device,flush=True)
     disv=models[0]['grid']=='DISV6' and len(models)==1
+    wet=None
+    if disv and os.environ.get('MF6_WET_ASSEMBLY','1')!='0':
+        from wet_assembly import WetAssembly
+        wet=WetAssembly(lib,os.environ.get('MF6_AUDIT_WET')=='1')
     if disv:
         from gpu_assembly import DisvAssembly
         from polygon_reader import PolygonReader
         assembly=DisvAssembly(lib)
         reader=PolygonReader(lib)
+    fast=None
+    if disv and os.environ.get('MF6_TRANSIENT_PCG','1')!='0':
+        from transient_pcg import TransientPCG
+        fast=TransientPCG()
+        native_reason=I.in_dll(lib,'cuda_native_reason')
     solvers={}
     identity={}
     step=0
@@ -76,8 +86,15 @@ def main():
                 before=torch.cuda.Event(enable_timing=True)
                 after=torch.cuda.Event(enable_timing=True)
                 before.record()
-                fn=solver.solve_mf6 if disv else solver.solve
-                dx,it,types=fn(mat,rhs,TOL)
+                result=None
+                # MF6 reports 4 when convertible or other nonstandard flows
+                # need native assembly. The fast solver also checks each CSR.
+                if fast is not None and (native_reason.value==4 or (wet and wet.calls)) and 2048<=n<=131072:
+                    result=fast.solve(mat,rhs,TOL)
+                if result is None:
+                    fn=solver.solve_mf6 if disv else solver.solve
+                    result=fn(mat,rhs,TOL)
+                dx,it,types=result
                 after.record()
                 after.synchronize()
                 require(it>0 and types[0]=='torch.cuda' and types[-1]==device,'Нет подтверждения CUDA')
@@ -87,7 +104,7 @@ def main():
             err=float(np.max(np.abs(B-mat@X)))
             require(math.isfinite(err) and err<=1e-5,f'{name} — невязка {err}')
             info.update(residual_inf=err,seconds=time.perf_counter()-start)
-            with (out/'linear.jsonl').open('a') as f:print(json.dumps(info,allow_nan=False),file=f)
+            print(json.dumps(info,allow_nan=False),file=log)
             return info['iterations']
         except BaseException:
             failures.append(True)
@@ -106,17 +123,40 @@ def main():
     end,now=D(),D()
     call('get_end_time',ct.byref(end))
     call('get_current_time',ct.byref(now))
-    while now.value<end.value:
-        step+=1
-        prev=now.value
-        call('update')
-        call('get_current_time',ct.byref(now))
-        require(not failures and now.value>prev,'Ошибка шага MODFLOW')
-        save(out/'step.json',dict(step=step,time=now.value,end=end.value))
-    call('finalize')
+    next_progress=0.
+    with (out/'linear.jsonl').open('a') as log:
+        while now.value<end.value:
+            step+=1
+            prev=now.value
+            call('update')
+            call('get_current_time',ct.byref(now))
+            require(not failures and now.value>prev,'Ошибка шага MODFLOW')
+            if time.monotonic()>=next_progress or now.value>=end.value:
+                log.flush()
+                save(out/'step.json',dict(step=step,time=now.value,end=end.value))
+                next_progress=time.monotonic()+.2
+        call('finalize')
+    if fast is not None:
+        fast.close()
+    report=assembly.report() if disv else None
+    if wet:
+        wet.close()
+        check=wet.report()
+        report['unconfined']=check
+        report['gpu_npf_calls']+=wet.calls
+        report['gpu_storage_calls']+=wet.calls
+        report['topology_builds']+=int(wet.calls>0)
+        report['seconds']+=wet.elapsed
+        if wet.audit:
+            require(check['checks']==wet.calls and max(check['max_a'],check['max_rhs'])<=1.e-9,
+                    f"GPU assembly mismatch: {check}")
     require(not failures and step>0,'Не выполнены шаги MODFLOW')
-    save(out/'cuda.json',dict(device=device,steps=step,assembly=assembly.report() if disv else None,
+    save(out/'cuda.json',dict(device=device,steps=step,assembly=report,
+                               transient_pcg=fast.stats if fast is not None else None,
                                tolerance=TOL,peak_allocated_mib=torch.cuda.max_memory_allocated()/2**20))
+
+    # The opt-in IES worker releases this handle after a successful BMI finalize.
+    return lib
 
 
 if __name__=='__main__':main()
