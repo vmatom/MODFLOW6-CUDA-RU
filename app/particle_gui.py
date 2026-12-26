@@ -1,6 +1,6 @@
 """Tracking launcher for the checked steady-state DIS subset."""
-from datetime import datetime
-import json,math,os,subprocess,tempfile,time
+import json,math,os,subprocess,time
+from run_folders import new_run
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog,messagebox
@@ -18,8 +18,8 @@ def launch(flow,seeds,dest,mode,porosity):
     require(math.isfinite(porosity) and 0<porosity<=1,'Введите эффективную пористость от 0 до 1, исключая 0')
     out=Path(dest).resolve()
     require(not out.is_relative_to(flow),'Выберите папку вне расчёта GWF')
-    out.mkdir(parents=True,exist_ok=True)
-    d=Path(tempfile.mkdtemp(dir=out,prefix=datetime.now().strftime('%Y%m%d_%H%M%S_')+mode+'_'))
+    result=json.loads((flow/'result.json').read_text(encoding='utf-8'))
+    d=new_run(out,result.get('source'),mode=mode)
     save(d/'request.json',dict(flow=str(flow),seeds=str(seeds),porosity=porosity,mode=mode))
     with (d/'launcher.log').open('wb') as log:
         p=subprocess.Popen([PY,'-E','-s',APP/'particle_run.py'],cwd=d,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
@@ -27,7 +27,7 @@ def launch(flow,seeds,dest,mode,porosity):
 
 
 class Tracking(tk.Toplevel):
-    def __init__(self,parent,flow=None):
+    def __init__(self,parent,flow=None,default='gpu'):
         super().__init__(parent)
         self.title('MODFLOW 6   •   Трассировка частиц')
         self.transient(parent)
@@ -38,7 +38,7 @@ class Tracking(tk.Toplevel):
         self.flow=tk.StringVar(value=str(flow or ''))
         self.seeds=tk.StringVar()
         self.dest=tk.StringVar(value=str(ROOT/'track_runs'))
-        self.mode=tk.StringVar(value='gpu')
+        self.mode=tk.StringVar(value=default)
         self.porosity=tk.StringVar(value='0,25')
         self.status=tk.StringVar(value='Выберите папку прямого расчёта с result.json и CSV точек выпуска.')
         self.info=tk.StringVar()
@@ -64,7 +64,7 @@ class Tracking(tk.Toplevel):
         entry=ttk.Entry(top,width=7,textvariable=self.porosity)
         entry.pack(side='left',padx=(8,14))
         self.locked.append(entry)
-        for text,mode in [('CPU · MF6 PRT','cpu'),('GPU · экспериментальный','gpu')]:
+        for text,mode in [('CPU · MF6 PRT','cpu'),('NVIDIA CUDA','gpu'),('Radeon OpenCL','opencl')]:
             b=ttk.Radiobutton(top,text=text,variable=self.mode,value=mode)
             b.pack(side='left',padx=6)
             self.locked.append(b)
@@ -124,7 +124,7 @@ class Tracking(tk.Toplevel):
         self.status.set(s.get('message','Ошибка процесса. См. launcher.log'))
         if s.get('status')=='done':
             v=s['metrics']
-            extra=(f"Ядро CUDA {v['kernel_s']*1000:.3f} мс   ·   обмен {(v['h2d_s']+v['d2h_s'])*1000:.2f} мс"
+            extra=(f"Ядро GPU {v['kernel_s']*1000:.3f} мс   ·   обмен {(v['h2d_s']+v['d2h_s'])*1000:.2f} мс"
                    if 'kernel_s' in v else f"MF6 PRT {v['native_s']:.3f} с")
             self.info.set(f"Всего {v['total_s']:.3f} с   ·   {extra}\n{self.folder/'pathlines.csv'}")
 

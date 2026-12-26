@@ -2,6 +2,7 @@
 LICENSE text eol=lf
 *.py text eol=lf
 *.cu text eol=lf
+*.cl text eol=lf
 *.c text eol=lf
 *.cmd text eol=crlf
 *.ico binary

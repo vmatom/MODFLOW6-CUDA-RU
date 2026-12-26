@@ -33,6 +33,9 @@ elif mode in ('torch','torch-bicgstab','torch-assembly','torch-grid','torch-mg',
 elif mode=='batch':
     from batch_client import Client
     graph=Client()
+elif mode=='opencl':
+    from opencl_amd import Radeon
+    graph=Radeon()
 elif mode!='scipy':
     raise ValueError(mode)
 
@@ -97,7 +100,7 @@ def solve(n,m,ia,ja,a,b,x):
                 dx,it,types=graph.solve_mf6(A,r,tol)
             elif mode=='batch':
                 dx,it,types=graph.solve_prepared(r,tol)
-            elif mode=='torch-graph':
+            elif mode in ('torch-graph','opencl'):
                 dx,it,types=graph.solve(A,r,tol)
             elif assembly is not None:
                 dx,it,types=assembly.solve(A,r,tol)
@@ -110,7 +113,7 @@ def solve(n,m,ia,ja,a,b,x):
         if not np.isfinite(err) or err>1e-5:raise RuntimeError(('residual',err))
         with open('linear.jsonl','a') as f:
             print(json.dumps(dict(rows=n,nnz=m,iterations=it,seconds=time.perf_counter()-t,
-                                  residual_inf=err,types=types, **(graph.stats if mode in ("torch-graph","batch") and it else {}))),file=f)
+                                  residual_inf=err,types=types, **(graph.stats if mode in ("torch-graph","batch","opencl") and it else {}))),file=f)
         return it
     except BaseException:
         traceback.print_exc()
@@ -159,7 +162,7 @@ while now.value<end.value:
     call('get_current_time',c.byref(now))
     if now.value<=prev:raise RuntimeError('time stalled')
 call('finalize')
-if mode=='batch':graph.close()
+if mode in ('batch','opencl'):graph.close()
 if disv_gpu:
     Path('assembly.json').write_text(json.dumps(dict(disv.report(),bulk_grids=reader.loads,native_grids=reader.native,init_s=init_seconds),indent=2))
 if assembly:

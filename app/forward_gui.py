@@ -1,11 +1,12 @@
 """Direct simulation dialog. No PEST settings are read or written here."""
-from datetime import datetime
-import json, os, subprocess, tempfile, time
+import json, os, subprocess, time
+from run_folders import new_run
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 from calibration import APP, PY, ROOT, require
 from forward_inputs import simulation
+from forward_memory import preview
 from gpu_control import save
 
 
@@ -14,9 +15,8 @@ def launch(source,dest,mode):
     require(dest.strip(),'Выберите каталог результатов')
     out=Path(dest).resolve()
     require(not out.is_relative_to(src.parent),'Выберите каталог результатов вне исходной модели')
-    require(mode in ('cpu','gpu'),'Выберите CPU или GPU')
-    out.mkdir(parents=True,exist_ok=True)
-    folder=Path(tempfile.mkdtemp(dir=out,prefix=datetime.now().strftime('%Y%m%d_%H%M%S_')+mode+'_'))
+    require(mode in ('cpu','gpu','opencl'),'Выберите CPU или GPU')
+    folder=new_run(out,src,mode=mode,forward=True)
     save(folder/'request.json',dict(source=str(src),mode=mode))
     with (folder/'launcher.log').open('wb') as log:
         p=subprocess.Popen([PY,'-E','-s',APP/'forward.py'],cwd=folder,stdin=subprocess.DEVNULL,
@@ -25,7 +25,7 @@ def launch(source,dest,mode):
 
 
 class Direct(tk.Toplevel):
-    def __init__(self,parent,model=''):
+    def __init__(self,parent,model='',default='gpu'):
         super().__init__(parent)
         self.title('MODFLOW 6   •   Прямой расчёт')
         self.transient(parent)
@@ -37,7 +37,7 @@ class Direct(tk.Toplevel):
         self.proc=self.folder=None
         self.source=tk.StringVar(value=model)
         self.dest=tk.StringVar(value=str(ROOT/'forward_runs'))
-        self.mode=tk.StringVar(value='gpu')
+        self.mode=tk.StringVar(value=default)
         self.status=tk.StringVar(value='Выберите файл mfsim.nam или папку готовой симуляции.')
         self.note=tk.StringVar()
         self.metrics=tk.StringVar(value='Здесь появятся время и загрузка системы.')
@@ -61,12 +61,26 @@ class Direct(tk.Toplevel):
             button=ttk.Button(frame,text=title,command=lambda h=how:self.pick(h))
             button.grid(row=row,column=col,columnspan=2 if row==2 else 1,sticky='ew',padx=(6,0))
             self.locked.append(button)
-        modes=ttk.Frame(frame)
-        modes.grid(row=3,column=0,columnspan=4,sticky='w',pady=(8,3))
-        for key,name in [('cpu','CPU   /   штатный IMS'),('gpu','GPU   /   CUDA FP64')]:
+        choice=ttk.Frame(frame)
+        choice.grid(row=3,column=0,columnspan=4,sticky='ew',pady=(5,1))
+        choice.columnconfigure(0,weight=1)
+        modes=ttk.Frame(choice)
+        modes.grid(row=0,column=0,sticky='ew')
+        for key,name in [('cpu','CPU · IMS'),('gpu','NVIDIA · CUDA'),
+                         ('opencl','Radeon · OpenCL') ]:
             w=ttk.Radiobutton(modes,text=name,value=key,variable=self.mode,command=self.explain)
             w.pack(side='left',padx=(0,24))
             self.locked.append(w)
+        self.memory_button=ttk.Button(modes,text='Обновить VRAM',command=self.refresh_memory)
+        self.memory_button.pack(side='right')
+        self.locked.append(self.memory_button)
+        self.memory_label=ttk.Label(choice,anchor='w',wraplength=710,justify='left')
+        self.memory_label.grid(row=1,column=0,sticky='ew',pady=(3,0))
+        self.memory_label.bind('<Configure>',lambda e:self.memory_label.configure(wraplength=max(240,e.width-5)))
+        self.memory_timer=None
+        self.source.trace_add('write',self.queue_memory)
+        self.mode.trace_add('write',self.queue_memory)
+        self.queue_memory()
         line(4,self.note)
         self.explain()
         line(5,self.status,style='Title.TLabel')
@@ -95,7 +109,32 @@ class Direct(tk.Toplevel):
         self.grab_set()
         self.focus_set()
 
+    def queue_memory(self,*args):
+        if self.memory_timer is not None:
+            self.after_cancel(self.memory_timer)
+        self.memory_label.configure(text='Оценка видеопамяти…',foreground='#526579')
+        self.memory_timer=self.after(250,self.refresh_memory)
+
+    def refresh_memory(self):
+        if self.memory_timer is not None:
+            self.after_cancel(self.memory_timer)
+            self.memory_timer=None
+        if self.proc:return
+        mode=self.mode.get()
+        self.memory_button.configure(state='disabled' if mode=='cpu' else 'normal')
+        text,warn=preview(self.source.get().strip().strip('"'),mode)
+        self.memory_label.configure(text=text,foreground='#a93324' if warn else '#195480')
+
+    def destroy(self):
+        if getattr(self,'memory_timer',None) is not None:
+            self.after_cancel(self.memory_timer)
+            self.memory_timer=None
+        super().destroy()
+
     def explain(self):
+        if self.mode.get()=='opencl':
+            self.note.set('Radeon FP64 · PCG на GPU, для несимметричных систем — BiCGSTAB на CPU с умножением матрицы на GPU.')
+            return
         self.note.set('GWF с DIS6 или DISV. Для GWF + GWT на DIS6 проверяем решение каждой модели на CUDA. PRT не поддерживается.'
                       if self.mode.get()=='gpu' else 'Штатный mf6.exe 6.8.2. Одна модель GWF или пара GWF + GWT с отдельными IMS6. Поддерживаются DIS6 и DISV6.')
 
@@ -119,6 +158,7 @@ class Direct(tk.Toplevel):
             return
         self.started=time.monotonic()
         self.tracking.configure(state='disabled')
+        self.memory_label.grid_remove()
         self.path.set(str(self.folder))
         for w in self.locked:w.configure(state='disabled')
         for w in (self.cancel,self.openbtn):w.configure(state='normal')
@@ -158,6 +198,8 @@ class Direct(tk.Toplevel):
         if s.get('tracking_inputs'):self.tracking.configure(state='normal')
         self.bar.configure(mode='determinate',value=100 if ok else 0)
         for w in self.locked:w.configure(state='normal')
+        self.memory_label.grid()
+        self.queue_memory()
         self.cancel.configure(state='disabled')
         msg=s.get('message','Не удалось запустить контроллер. См. launcher.log.')
         self.status.set(msg if len(msg)<146 else 'Расчёт требует проверки. Подробности ниже.')
@@ -166,9 +208,11 @@ class Direct(tk.Toplevel):
             value=b['max_abs_pct']
             title='Водный баланс' if b['kind']=='GWF6' else 'Баланс вещества'
             lines.append(f"{title} {name}   ·   "+(f"макс. расхождение {value:.5g} %" if value is not None else 'нет данных OC'))
-        for name,g in s.get('cuda',{}).get('systems',{}).items():
+        report=s.get('opencl') or s.get('cuda',{})
+        if report:lines.append(report.get('device',''))
+        for name,g in report.get('systems',{}).items():
             methods=', '.join(f'{k.upper()} × {n}' for k,n in g['methods'].items())
-            lines.append(f"CUDA {name}   ·   решений {g['solves']}   ·   {methods}   ·   макс. невязка {g['max_residual']:.3g}")
+            lines.append(f"{report.get('backend','CUDA')} {name}   ·   решений {g['solves']}   ·   {methods}   ·   макс. невязка {g['max_residual']:.3g}")
         if s.get('ims_csv_disabled'):lines.append('CSV итераций IMS отключены только в рабочей копии GPU.')
         if s.get('hardware',{}).get('monitor_note'):lines.append('Телеметрия GPU недоступна. Подробности в result.json.')
         if ok:lines.append('Файлы симуляции находятся в model. Показаны средняя загрузка системы и пики памяти по замерам.')
@@ -176,7 +220,7 @@ class Direct(tk.Toplevel):
 
     def track(self):
         from particle_gui import Tracking
-        self.tracker=Tracking(self,self.folder)
+        self.tracker=Tracking(self,self.folder,default='opencl' if self.mode.get()=='opencl' else 'gpu')
 
     def stop(self):
         if self.proc and self.proc.poll() is None:

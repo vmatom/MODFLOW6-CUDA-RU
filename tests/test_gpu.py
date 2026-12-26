@@ -28,6 +28,7 @@ def main():
     if args.compile_120 or args.rtx50:
         for file, flags in [("particle_track", ["--fmad=false"]),
                             ("wet_assembly", ["--fmad=false"]),
+                            ("newton_assembly", ["--fmad=false"]),
                             ("transient_pcg", ["-DN=4099", "-DWIDTH=3", "-DBLOCK=128"])]:
             source = APP / (file+".cu")
             ptx = compile_image(torch, source, flags, 120)

@@ -225,7 +225,7 @@ def native():
     # Probe in a child so the existing DLL is unlocked before replacement.
     if LIBS[0] not in missing:
         probe = subprocess.run([*PY, "-c",
-            "import ctypes,sys; ctypes.CDLL(sys.argv[1]).register_wet",
+            "import ctypes,sys; ctypes.CDLL(sys.argv[1]).register_newton_assembly",
             str(DLL / LIBS[0])], capture_output=True)
         if probe.returncode:
             missing.append(LIBS[0])
@@ -246,7 +246,7 @@ def native():
                 for name in missing:
                     (Path(stage) / name).replace(DLL / name)
     mf = ctypes.CDLL(str(DLL / LIBS[0]))
-    _ = mf.register_solver, mf.register_assembly, mf.register_wet, mf.register_disv_reader, mf.register_polygon_probe
+    _ = mf.register_solver, mf.register_assembly, mf.register_wet, mf.register_newton_assembly, mf.register_disv_reader, mf.register_polygon_probe
     _ = ctypes.CDLL(str(DLL / LIBS[1])).aggregate
 
 

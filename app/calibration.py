@@ -165,6 +165,9 @@ def prepare(c,d,probe=None):
     model=Path(c['model'])
     text=ctl.render(c)
     engine=grid_engine(model)
+    if c.get('backend')=='opencl':
+        require(not c.get('batch'),'OpenCL не поддерживает пакетный режим')
+        engine='opencl'
     if c.get('batch'):
         require(engine=='torch-graph','Пакетный режим доступен для DIS6')
         width=c.get('batch_size',5)
@@ -214,7 +217,11 @@ def prepare(c,d,probe=None):
     r=subprocess.run([BIN/'pestchek.exe','fit'],cwd=m,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
     (m/'check.log').write_bytes(r.stdout)
     require(b'No errors encountered' in r.stdout,r.stdout.decode(errors='replace')[:900])
-    if not probe:
+    if engine=='opencl':
+        subprocess.run([PY,'-E','-s',APP/'opencl_amd.py'],check=True)
+        import ctypes
+        ctypes.CDLL(str(APP/'build/windows/libmf6.dll')).register_solver
+    elif not probe:
         test=subprocess.run([PY,'-I','-B','-X','utf8',APP/'cuda_profile.py','--pest'],
                             capture_output=True,encoding='utf8',errors='replace')
         require(test.returncode==0,(test.stderr or test.stdout or 'CUDA / Check.cmd')[-1200:])
@@ -293,12 +300,12 @@ def run(c,d,resume=False,probe=False):
     if manager.returncode or any(codes) or (not probe and not (m/'fit.par').exists()) or not list(d.glob('*/history.jsonl')) or 'Error condition prevents' in (m/'console.log').read_text(errors='replace'):
         raise RuntimeError(failure(d))
     logs=[json.loads(line) for f in d.glob('*/forward_runs.jsonl') for line in f.read_text().splitlines()]
-    require(logs and all(x['solves']>0 and x['device'] for x in logs),'Нет подтверждения работы CUDA')
+    require(logs and all(x['solves']>0 and x['device'] for x in logs),'Нет подтверждения работы GPU')
     from gpu_control import pause_seconds
     wall=time.time()-t
     paused=pause_seconds(d)
     save(d/'result.json',dict(seconds=max(0.,wall-paused),wall_seconds=wall,paused_seconds=paused,
-                               cuda_runs=len(logs),device=logs[0]['device'],parameters='' if probe else (m/'fit.par').read_text()))
+                               **({'opencl_runs':len(logs),'backend':'OpenCL'} if c.get('backend')=='opencl' else {'cuda_runs':len(logs)}),device=logs[0]['device'],parameters='' if probe else (m/'fit.par').read_text()))
     if probe:return
     try:
         from results import refresh

@@ -12,7 +12,7 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 ARCHIVE_HASH = "564600bc170a24484e6431ded75db4b4c9f0f736e6584801dd3b23d51cf8a169"
-PATCHES = ("patch", "patch_assembly", "patch_disv_assembly", "patch_grid", "patch_reader", "patch_polygons", "patch_wet")
+PATCHES = ("patch", "patch_assembly", "patch_disv_assembly", "patch_grid", "patch_reader", "patch_polygons", "patch_wet", "patch_newton")
 
 
 def main():
@@ -51,7 +51,7 @@ def main():
             run("gcc", "-O3", "-Wall", "-Wextra", "-shared", "-static", HERE / "aggregate.c", "-o", agg)
             # Check the callback ABI in a subprocess so Windows releases both DLLs.
             run(sys.executable, "-c", "import ctypes,sys; a=ctypes.CDLL(sys.argv[1]); "
-                "a.register_solver, a.register_assembly, a.register_wet, a.register_disv_reader, a.register_polygon_probe; "
+                "a.register_solver, a.register_assembly, a.register_wet, a.register_newton_assembly, a.register_disv_reader, a.register_polygon_probe; "
                 "ctypes.CDLL(sys.argv[2]).aggregate", lib, agg)
             args.output.mkdir(parents=True, exist_ok=True)
             for dll in lib, agg:

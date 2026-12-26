@@ -27,23 +27,33 @@ def solve_cuda(A, rhs, atol, fast=True):
                                      size=A.shape, device="cuda")
     inv = gpu(A.diagonal()).reciprocal()
     r = gpu(rhs)
-    shadow = r.clone()
-    x = torch.zeros_like(r)
-    p = r
     target = max(atol, 1e-14 * r.norm().item())
+    x, iteration = _bicgstab(matrix, r, target, inv.mul)
+    return x.cpu().numpy(), iteration, ["torch.cuda", "bicgstab", str(matrix.layout),
+                                        str(matrix.dtype), torch.cuda.get_device_name()]
+
+
+def _bicgstab(matrix, rhs, target, apply, restart=0):
+    """Right preconditioning. Restarts recompute the original residual."""
+    x = torch.zeros_like(rhs)
     for iteration in range(1, 3001):
+        fresh = iteration == 1 or (restart and (iteration-1) % restart == 0)
+        if fresh:
+            r = rhs if iteration == 1 else rhs - matrix.mv(x)
+            shadow = r
+            p = r
         rho = shadow.dot(r)
-        if iteration > 1:
+        if not fresh:
             beta = (rho / previous) * (alpha / omega)
             p = r + beta * (p - omega * v)
-        z = inv * p
+        z = apply(p)
         v = matrix.mv(z)
         alpha = rho / shadow.dot(v)
         x.addcmul_(alpha, z)
         s = r - alpha * v
         if s.norm().item() <= target:
             break
-        y = inv * s
+        y = apply(s)
         t = matrix.mv(y)
         omega = t.dot(s) / t.dot(t)
         x.addcmul_(omega, y)
@@ -56,8 +66,7 @@ def solve_cuda(A, rhs, atol, fast=True):
         previous = rho
     else:
         raise ArithmeticError("CUDA BiCGSTAB exceeded 3000 iterations")
-    return x.cpu().numpy(), iteration, ["torch.cuda", "bicgstab", str(matrix.layout),
-                                        str(matrix.dtype), torch.cuda.get_device_name()]
+    return x, iteration
 
 def _symmetric_system(A, rhs):
     """Remove zero corrections on fixed-head identity rows from a private CSR."""

@@ -3,8 +3,7 @@ from tkinter import ttk, filedialog, messagebox
 from calibration import *
 from session_control import Session,confirm_stop
 from gpu_control import control,pause_seconds
-from tempfile import mkdtemp
-from datetime import datetime
+from run_folders import new_run
 from ui_help import Tips, application_window, window_icon
 
 root=application_window()
@@ -64,7 +63,7 @@ license_button.pack()
 main=ttk.Frame(root,padding=(22,10))
 main.pack(fill='both',expand=True)
 main.columnconfigure(1,weight=1)
-main.rowconfigure(6,weight=1)
+main.rowconfigure(7,weight=1)
 model,pst,dest=[tk.StringVar() for _ in range(3)]
 dest.set(str(ROOT/'runs'))
 trust=tk.BooleanVar()
@@ -126,8 +125,19 @@ for i,(title,var) in enumerate(zip(['Модель','Файл PST','Резуль�
     b.grid(row=i,column=2,sticky='ew',pady=2)
     tips.attach(('model','pst','output')[i],label,entry,b)
     controls.append(b)
+backend=tk.StringVar(value='gpu')
+devices=ttk.Frame(main)
+devices.grid(row=3,column=0,columnspan=3,sticky='new',pady=(7,0))
+ttk.Label(devices,text='Устройство',width=14).pack(side='left')
+for value,title in [('gpu','NVIDIA · CUDA'),
+                    ('opencl','Radeon · OpenCL')]:
+    radio=ttk.Radiobutton(devices,text=title,variable=backend,value=value)
+    radio.pack(side='left',padx=(0,15))
+    controls.append(radio)
+device_note=ttk.Label(devices,text='')
+device_note.pack(side='left')
 settings=ttk.Frame(main)
-settings.grid(row=3,column=0,columnspan=3,sticky='ew',pady=(9,5))
+settings.grid(row=4,column=0,columnspan=3,sticky='ew',pady=(6,5))
 for i,(title,v) in enumerate(zip(['Макс. итераций','Агенты PEST','Процессы GPU','Варианты за шаг (0 = авто)'],vars_)):
     settings.columnconfigure(i,weight=1)
     label=ttk.Label(settings,text=title)
@@ -139,16 +149,17 @@ for i,(title,v) in enumerate(zip(['Макс. итераций','Агенты PES
     tips.attach(('iterations','agents',lambda:'slots' if batch.get() else 'processes','trials')[i],label,b)
     controls.append(b)
 b=ttk.Checkbutton(main,text='Доверяю локальному BAT/CMD из PST и разрешаю выполнять его команды в рабочих копиях',variable=trust)
-b.grid(row=4,column=0,columnspan=3,sticky='w',pady=4)
+b.grid(row=5,column=0,columnspan=3,sticky='w',pady=4)
 tips.attach('trust',b)
 controls.append(b)
 b=ttk.Checkbutton(settings,text='Пакетный GPU (DIS6)',variable=batch)
+batch_toggle=b
 b.grid(row=1,column=4,sticky='w')
 tips.attach('batch',b)
 controls.append(b)
 lane_box=ttk.Frame(settings)
 lane_box.grid(row=0,column=4,sticky='w')
-lane_label=ttk.Label(lane_box,text='Потоки CUDA')
+lane_label=ttk.Label(lane_box,text='Потоки GPU')
 lane_label.pack(side='left')
 async_box=ttk.Spinbox(lane_box,width=3,from_=1,to=10,textvariable=batch_lanes)
 async_box.pack(side='left',padx=(5,0))
@@ -178,8 +189,23 @@ tips.attach('standby',reserve)
 tips.attach('compact',compact_box)
 controls.extend([reserve,compact_box])
 def sync_async_state(*_):
+    amd=backend.get()=='opencl'
+    if amd and batch.get():
+        batch.set(False)
+    batch_toggle.configure(state='disabled' if amd or proc else 'normal')
+    device_note.configure(text='FP64 · без пакетного режима и автоподбора' if amd else '')
     for widget in (async_box,reserve,compact_box):
         widget.configure(state='normal' if batch.get() else 'disabled')
+previous_batch=False
+def change_backend(*_):
+    global previous_batch
+    if backend.get()=='opencl':
+        previous_batch=batch.get()
+    elif previous_batch:
+        batch.set(True)
+        previous_batch=False
+    sync_async_state()
+backend.trace_add('write',change_backend)
 batch.trace_add('write',sync_async_state)
 sync_async_state()
 batch.trace_add('write',lambda *_:gpu_label.config(text='Лимит заданий GPU' if batch.get() else 'Процессы GPU'))
@@ -195,9 +221,9 @@ b=ttk.Entry(settings,width=6,textvariable=batch_wait)
 b.grid(row=1,column=6,sticky='ew',padx=(7,0))
 tips.attach('wait',wait_label,b)
 controls.append(b)
-ttk.Label(main,textvariable=source,style='Title.TLabel').grid(row=5,column=0,columnspan=3,sticky='w',pady=4)
+ttk.Label(main,textvariable=source,style='Title.TLabel').grid(row=6,column=0,columnspan=3,sticky='w',pady=4)
 grid=ttk.Frame(main)
-grid.grid(row=6,column=0,columnspan=3,sticky='nsew')
+grid.grid(row=7,column=0,columnspan=3,sticky='nsew')
 tree=ttk.Treeview(grid,columns=('name','active','start','low','high'),show='headings',height=4,selectmode='browse')
 scroll=ttk.Scrollbar(grid,command=tree.yview)
 tree.configure(yscrollcommand=scroll.set)
@@ -207,7 +233,7 @@ for key,title in zip(tree['columns'],['Параметр','Подбор','Нач�
     tree.column(key,width=120,anchor='center')
     tree.heading(key,text=title)
 edit=ttk.Frame(main)
-edit.grid(row=7,column=0,columnspan=3,sticky='ew',pady=6)
+edit.grid(row=8,column=0,columnspan=3,sticky='ew',pady=6)
 active=tk.BooleanVar()
 fields=[tk.StringVar() for _ in range(3)]
 def refresh(i):
@@ -240,13 +266,14 @@ for topic,title,v in zip(('start','min','max'),['Старт','Мин.','Макс
     controls.append(b)
     v.trace_add('write',update)
 bottom=ttk.Frame(main)
-bottom.grid(row=8,column=0,columnspan=3,sticky='ew',pady=(6,6))
+bottom.grid(row=9,column=0,columnspan=3,sticky='ew',pady=(6,6))
 def start(check=False):
     global proc,folder,started,cancelled,checking
     try:
         require(ctl and model.get(),'Выберите модель и PST')
         n,a,g,t=[int(v.get()) for v in vars_]
         c=dict(model=model.get(),pst=pst.get(),iterations=n,agents=a,slots=g,trials=t,params=params,check=check,trusted=trust.get())
+        c['backend']=backend.get()
         c['batch']=batch.get()
         if c['batch']:
             c['batch_lanes']=lane_count()
@@ -261,8 +288,7 @@ def start(check=False):
         require(not ctl.script or trust.get(),'Сначала проверьте BAT/CMD и отметьте доверие к нему.')
         out=Path(dest.get())
         require(not out.is_relative_to(Path(model.get()).parent),'Выберите результаты вне папки модели')
-        out.mkdir(parents=True,exist_ok=True)
-        folder=Path(mkdtemp(dir=out,prefix=datetime.now().strftime('%Y%m%d_%H%M%S_')))
+        folder=new_run(out,Path(c['model']).resolve(),mode='check' if check else c['backend'])
         (folder/'settings.json').write_text(json.dumps(c,indent=2))
         started=time.time()
         cancelled=False
@@ -329,7 +355,7 @@ def poll():
     elif rc:
         status.set('Ошибка запуска. Подробности в launcher.log и папке агента.')
         error(read(folder/'failure.txt')[:950] or read(folder/'launcher.log')[-950:])
-    elif checking:status.set('Проверка пройдена. PESTCHEK и CUDA доступны. Модель не запускалась.')
+    elif checking:status.set('Проверка пройдена. PESTCHEK и GPU доступны. Модель не запускалась.')
     else:
         status.set(f'Калибровка завершена за {sec//60} мин {sec%60} с. Прогонов: {total}. Параметры в manager/fit.par')
         detail.set('   ·   '.join(' = '.join(l.split()[:2]) for l in read(m/'fit.par').splitlines()[1:5])[:110])
@@ -366,14 +392,14 @@ def ies_dialog():
         return
     try:
         from ies_gui import IES
-        ies_window=IES(root,model.get(),pst.get(),dest.get())
+        ies_window=IES(root,model.get(),pst.get(),dest.get(),backend.get())
     except Exception as exc:error(exc)
 def tracking_dialog():
     global tracker
     if proc:return
     try:
         from particle_gui import Tracking
-        tracker=Tracking(root)
+        tracker=Tracking(root,default=backend.get())
     except Exception as e:error(e)
 def export_dialog():
     global exporter
@@ -390,7 +416,7 @@ def forward_dialog(selected=None):
         return
     try:
         from forward_gui import Direct
-        direct=Direct(root,selected or model.get())
+        direct=Direct(root,selected or model.get(),default=backend.get())
     except Exception as e:error(e)
 def apply_tuning(c,mode):
     if c['batch'] and model.get():
@@ -408,6 +434,8 @@ def apply_tuning(c,mode):
     detail.set('Системный тест даёт ориентир. Уточните параметры на рабочей модели.' if mode=='system'
                else 'Профиль короткого Якобиана. Перед калибровкой проверьте настройки.')
 def tune():
+    if backend.get()=='opencl':
+        return messagebox.showinfo('Radeon','Автоподбор требует NVIDIA. Задайте параметры вручную.')
     global tuner
     if proc:return
     if tuner is not None and tuner.winfo_exists():
@@ -446,8 +474,8 @@ def show_monitor():
         subprocess.Popen([PY.with_name('pythonw.exe'),'-E','-s',APP/'live.py',folder,str(proc.pid)],cwd=folder)
 monitorbtn=ttk.Button(bottom,text='Монитор GPU',command=show_monitor,state='disabled')
 for b in (run,checkbtn,stop,monitorbtn,openbtn):b.pack(side='left',padx=(0,8))
-ttk.Label(main,textvariable=status,style='Title.TLabel',wraplength=780).grid(row=9,column=0,columnspan=3,sticky='w',pady=4)
-ttk.Label(main,textvariable=detail,wraplength=780).grid(row=10,column=0,columnspan=3,sticky='w')
+ttk.Label(main,textvariable=status,style='Title.TLabel',wraplength=780).grid(row=10,column=0,columnspan=3,sticky='w',pady=4)
+ttk.Label(main,textvariable=detail,wraplength=780).grid(row=11,column=0,columnspan=3,sticky='w')
 root.protocol('WM_DELETE_WINDOW',close)
 def reconnect(d):
     global folder,proc,params,started,checking
@@ -461,6 +489,7 @@ def reconnect(d):
     dest.set(str(d.parent))
     limits=json.loads(read(d/'gpu_limit.json') or '{}')
     if 'resume_slots' in limits:limits['slots']=limits['resume_slots']
+    backend.set(c.get('backend','gpu'))
     batch.set(c.get('batch',False))
     batch_lanes.set(str(streams(c)))
     compact_listing.set((d/'compact_listing.json').is_file() or c.get('compact_listing',False))

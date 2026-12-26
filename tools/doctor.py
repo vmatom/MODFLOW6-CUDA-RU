@@ -54,7 +54,7 @@ def main():
     try:
         dll = APP / "build/windows"
         mf = ctypes.CDLL(str(dll / "libmf6.dll"))
-        _ = (mf.register_solver, mf.register_assembly, mf.register_wet, mf.register_polygon_probe, mf.register_disv_reader)
+        _ = (mf.register_solver, mf.register_assembly, mf.register_wet, mf.register_newton_assembly, mf.register_polygon_probe, mf.register_disv_reader)
         _ = ctypes.CDLL(str(dll / "aggregate.dll")).aggregate
         print("Загружены функции MODFLOW и библиотека работы с графами")
     except Exception as exc:

@@ -172,7 +172,7 @@ def prepare(folder, cfg, mode, tick=lambda: None):
         with p.open('rb') as f:
             while data := f.read(1024*1024):
                 digest.update(data)
-    case = dict(mode=mode, params=params, obs=obs, inputs=inputs, outputs=outputs, drn=drn,
+    case = dict(mode=mode, backend=cfg.get('backend','gpu') if mode=='gpu' else 'cpu', params=params, obs=obs, inputs=inputs, outputs=outputs, drn=drn,
                 settings=opts, input_hash=digest.hexdigest())
     save(folder / 'case.json', case)
     return case

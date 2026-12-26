@@ -9,9 +9,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.sparse import csr_matrix
-import torch
 from calibration import APP, require
-from graph_solver import GraphSolver
 from gpu_control import save
 
 I,D=ct.c_int,ct.c_double
@@ -30,20 +28,30 @@ def vector(lib,name):
     return ptr.value,size.value//8
 
 
-def main():
+def main(opencl=False, *, newton_workspace=None):
     out=Path.cwd().parent
     models=json.loads((out/'manifest.json').read_text())['models']
-    lib=ct.CDLL(str(APP.parent/'app/build/windows/libmf6.dll'))
+    disv=not opencl and models[0]['grid']=='DISV6' and len(models)==1
+    use_wet=disv and os.environ.get('MF6_WET_ASSEMBLY','1')!='0'
+    newton_enabled=disv and os.environ.get('MF6_NEWTON_ASSEMBLY','0')=='1'
+    dll=APP.parent/'app/build/windows/libmf6.dll'
+    lib=ct.CDLL(str(dll))
     lib.register_solver.argtypes=[Hook]
     lib.register_solver.restype=None
-    torch.set_num_threads(1)
-    from cuda_profile import require_cuda
-    device_info = require_cuda(torch)
-    device=torch.cuda.get_device_name()
+    if opencl:
+        from opencl_amd import Radeon
+        amd=Radeon()
+        device=amd.device
+    else:
+        import torch
+        from graph_solver import GraphSolver
+        torch.set_num_threads(1)
+        from cuda_profile import require_cuda
+        device_info = require_cuda(torch)
+        device=torch.cuda.get_device_name()
     print('GPU',device,flush=True)
-    disv=models[0]['grid']=='DISV6' and len(models)==1
     wet=None
-    if disv and os.environ.get('MF6_WET_ASSEMBLY','1')!='0':
+    if use_wet:
         from wet_assembly import WetAssembly
         wet=WetAssembly(lib,os.environ.get('MF6_AUDIT_WET')=='1')
     if disv:
@@ -51,6 +59,10 @@ def main():
         from polygon_reader import PolygonReader
         assembly=DisvAssembly(lib)
         reader=PolygonReader(lib)
+    newton=None
+    if newton_enabled and not torch.version.hip:
+        from newton_assembly import NewtonAssembly
+        newton=NewtonAssembly(lib,os.environ.get('MF6_AUDIT_NEWTON')=='1',workspace=newton_workspace)
     fast=None
     if disv and os.environ.get('MF6_TRANSIENT_PCG','1')!='0':
         from transient_pcg import TransientPCG
@@ -83,7 +95,12 @@ def main():
             require(math.isfinite(initial),'Нечисловая правая часть')
             info=dict(model=name,kind=model['kind'],bmi=name+'/X',pointer_match=True,step=step,
                       rows=n,nnz=m,initial_norm=initial,iterations=0,cuda=False)
-            if initial>TOL:
+            if initial>TOL and opencl:
+                dx,it,types=solver.solve(mat,rhs,TOL)
+                require(it>0 and types[0]=='opencl' and types[-1]==device,'OpenCL solve missing')
+                X+=dx
+                info.update(iterations=it,opencl=True,solver=types[1],types=types,**solver.stats)
+            elif initial>TOL:
                 before=torch.cuda.Event(enable_timing=True)
                 after=torch.cuda.Event(enable_timing=True)
                 before.record()
@@ -119,7 +136,9 @@ def main():
         key=vector(lib,name)
         require(key not in identity,'Несколько моделей с общим вектором IMS')
         identity[key]=model
-        solvers[name]=GraphSolver()
+        solvers[name]=amd if opencl else GraphSolver(
+            reuse_newton=disv and os.environ.get('MF6_NEWTON_REUSE','1')!='0',
+            capture_newton=disv and os.environ.get('MF6_NEWTON_GRAPH','1')!='0')
         print(name,model['kind'],'BMI X',key[1],'rows',flush=True)
     end,now=D(),D()
     call('get_end_time',ct.byref(end))
@@ -151,13 +170,27 @@ def main():
         if wet.audit:
             require(check['checks']==wet.calls and max(check['max_a'],check['max_rhs'])<=1.e-9,
                     f"GPU assembly mismatch: {check}")
+    if newton:
+        newton.close()
+        report['newton']=newton.report()
+        report['gpu_npf_calls']+=newton.calls[0]
+        report['gpu_storage_calls']+=newton.calls[0]
+        report['topology_builds']+=int(newton.calls[0]>0 and not newton.mesh_hit)
+        report['seconds']+=sum(newton.seconds)
     require(not failures and step>0,'Не выполнены шаги MODFLOW')
-    save(out/'cuda.json',dict(device=device,cuda_profile=device_info,steps=step,assembly=report,
-                               transient_pcg=fast.stats if fast is not None else None,
-                               tolerance=TOL,peak_allocated_mib=torch.cuda.max_memory_allocated()/2**20))
-
-    # The opt-in IES worker releases this handle after a successful BMI finalize.
+    if opencl:
+        amd.close()
+        save(out/'opencl.json',dict(device=device,backend='OpenCL',driver=amd.driver,
+                                    steps=step,assembly='MF6 CPU',tolerance=TOL))
+    else:
+        save(out/'cuda.json',dict(device=device,cuda_profile=device_info,steps=step,assembly=report,
+                                   transient_pcg=fast.stats if fast is not None else None,
+                                   newton_mg={k:s.mg_stats for k,s in solvers.items()} if disv else {},
+                                   tolerance=TOL,peak_allocated_mib=torch.cuda.max_memory_allocated()/2**20))
+    # A persistent IES worker releases this load after a successful BMI finalize.
     return lib
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    import sys
+    main(opencl='--opencl' in sys.argv[1:])

@@ -1,7 +1,7 @@
 """Persist completed calibrations independently of the large working directories."""
 import csv, json, subprocess, tempfile, shutil, sys
 from pathlib import Path
-from datetime import datetime
+from run_folders import calibration_start
 import win32event
 from gpu_control import token
 
@@ -10,8 +10,8 @@ ROOT = APP.parent
 OUT = ROOT / 'outputs'
 BOOK = OUT / 'Результаты.xlsx'
 HEAD = ['Запуск', 'Модель', 'Агенты PEST', 'Лимит заданий GPU', 'Время расчёта',
-        'Прогоны CUDA', 'Агенты в конце', 'Лимит GPU в конце', 'Папка запуска',
-        'Режим CUDA', 'Лимит процессов CUDA', 'Лимит матриц в пакете',
+        'Прогоны GPU', 'Агенты в конце', 'Лимит GPU в конце', 'Папка запуска',
+        'Режим GPU', 'Лимит процессов GPU', 'Лимит матриц в пакете',
         'Ожидание пакета, с', 'Матриц в среднем']
 
 def read(path):
@@ -34,15 +34,15 @@ def collect():
             if c.get('check') or (d/'failure.txt').exists() or (d/'stop.request').exists():
                 continue
             limits = read(d/'gpu_limit.json') if (d/'gpu_limit.json').exists() else c
-            start = datetime.strptime(d.name[:15], '%Y%m%d_%H%M%S')
+            start = calibration_start(d)
             model = Path(c['pst']).name
             if model.startswith(('=', '+', '-', '@')):
                 model = "'" + model
             # Older launchers (including jobs paused during upgrade) log wall time.
             seconds=r['seconds'] if 'paused_seconds' in r else max(0.,r['seconds']-limits.get('paused_seconds',0.))
             rows[d.name] = [start.isoformat(), model, c['agents'], c['slots'], seconds,
-                            r['cuda_runs'], limits['agents'], limits['slots'], d.name,
-                            f"Асинхронный ×{c.get('batch_lanes',2)}" if c.get('async_batches') else 'Пакетный' if c.get('batch') else 'Обычный',
+                            r.get('opencl_runs',r.get('cuda_runs')), limits['agents'], limits['slots'], d.name,
+                            'Radeon OpenCL' if c.get('backend')=='opencl' else f"Асинхронный ×{c.get('batch_lanes',2)}" if c.get('async_batches') else 'Пакетный' if c.get('batch') else 'Обычный',
                             1 if c.get('batch') else c['slots'],
                             c.get('batch_size',5) if c.get('batch') else None]
         except (OSError, KeyError, ValueError, TypeError) as exc:
@@ -63,7 +63,7 @@ def collect():
     tmp = ledger.with_suffix('.tmp')
     tmp.write_text(json.dumps(rows), encoding='utf-8')
     tmp.replace(ledger)
-    return [rows[k] for k in sorted(rows)]
+    return sorted(rows.values(), key=lambda row: row[0])
 
 def export(rows, preview=False):
     """Write a local Excel workbook using the Python standard library."""

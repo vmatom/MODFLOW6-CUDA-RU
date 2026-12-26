@@ -7,8 +7,13 @@ from gpu_control import request,control,set_paused,pause_seconds
 from session_control import confirm_stop
 import subprocess,threading
 import time,sys,json,re,os,ctypes
+from run_folders import calibration_start
 base=Path(__file__).resolve().parent.parent/'runs'
-d=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else max((p.parent.parent for p in base.glob('*/manager/fit.rmr')),key=lambda p:p.name)
+if len(sys.argv)>1:
+    d=Path(sys.argv[1]).resolve()
+else:
+    runs=(p.parent.parent for p in base.glob('*/manager/fit.rmr'))
+    d=max((folder for folder in runs if (folder/'settings.json').is_file()),key=calibration_start)
 m=d/'manager'
 settings=json.loads((d/'settings.json').read_text())
 def read(path):
@@ -83,6 +88,12 @@ def cpu_ticks():
         return idle,kernel+user
 def sample():
     global vram
+    amd=settings.get('backend')=='opencl'
+    if amd:
+        try:
+            from opencl_meter import AMDMeter
+            meter=AMDMeter()
+        except Exception:meter=None
     previous=cpu_ticks()
     while True:
         ticks=cpu_ticks()
@@ -91,6 +102,13 @@ def sample():
             load=100*(1-(ticks[0]-previous[0])/(ticks[1]-previous[1]))
             cpu=f'CPU {load:.0f}%   •   '
         previous=ticks
+        if amd:
+            try:
+                sample=meter.sample()
+                vram=cpu+f"Radeon {sample['gpu']:.0f}%   •   VRAM {sample['vram']:.0f} МиБ"
+            except Exception:vram=cpu+'Radeon · счётчики недоступны'
+            time.sleep(2)
+            continue
         try:
             out=subprocess.check_output(['nvidia-smi','-i','0','--query-gpu=memory.free,memory.total,utilization.gpu','--format=csv,noheader,nounits'],creationflags=subprocess.CREATE_NO_WINDOW,timeout=4,text=True)
             free,capacity,load=out.strip().split(',')
@@ -212,7 +230,7 @@ def tick():
         b.configure(maximum=limit or 1,value=k if limit else 0)
         period.config(text=(f'Период {k}' + (f' / {limit}' if limit else '')) if k else '—')
         cnt.config(text=f'Готово: {count}')
-        running={'preparing':'Подготовка CPU','ready':'Первое решение','active':'В пакете'}.get(phase,'Расчёт CUDA')
+        running={'preparing':'Подготовка CPU','ready':'Первое решение','active':'В пакете'}.get(phase,'Расчёт OpenCL' if settings.get('backend')=='opencl' else 'Расчёт CUDA')
         state.config(text='Завершено' if complete else 'Остановлено' if finished else running if active else 'Очередь' if status=='queued' else 'Ожидание',fg='#007864' if active else '#637485')
     pending=(d/'expand.json').exists() or (d/'expanding.json').exists()
     problem=read(d/'limit_error.txt')

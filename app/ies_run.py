@@ -1,11 +1,10 @@
 """Explicit PEST++ IES launches only. 'check' stages files and exits without any solver."""
-from datetime import datetime
+from run_folders import new_run
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import time
 import traceback
 
@@ -27,8 +26,7 @@ def launch(cfg, dest):
     require(dest.strip(), 'Укажите папку результатов')
     out = Path(dest).resolve()
     require(not out.is_relative_to(model.parent), 'Результаты должны быть вне исходной модели')
-    out.mkdir(parents=True, exist_ok=True)
-    folder = Path(tempfile.mkdtemp(dir=out, prefix=datetime.now().strftime('ies_%Y%m%d_%H%M%S_')))
+    folder = new_run(out, model, mode=cfg['action'])
     exe = str(Path(cfg['exe']).resolve()) if cfg['exe'] else ''
     save(folder / 'request.json', dict(cfg, source=str(model), pst=str(pst), exe=exe))
     with (folder / 'launcher.log').open('wb') as log:
@@ -68,7 +66,11 @@ def run_case(folder, cfg, case, tick):
                   max_balance_pct=max((r['max_balance_pct'] for r in runs if r['max_balance_pct'] is not None),
                                       default=None),
                   warnings=sorted({w for r in runs for w in r['warnings']}))
-    if case['mode'] == 'gpu':
+    if case.get('backend')=='opencl':
+        report.update(device=runs[0]['device'], backend='OpenCL', persistent=False,
+                      opencl_solves=sum(r['opencl_solves'] for r in runs),
+                      max_residual=max(r['max_residual'] for r in runs))
+    elif case['mode'] == 'gpu':
         report.update(device=runs[0]['device'], persistent=cfg['persistent'],
                       cuda_solves=sum(r['cuda_solves'] for r in runs),
                       wet_assembly_calls=sum(r['wet_assembly_calls'] for r in runs),

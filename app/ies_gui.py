@@ -2,6 +2,7 @@
 import json
 import os
 import tkinter as tk
+from ui_help import window_icon
 from tkinter import filedialog, messagebox, ttk
 
 from calibration import ROOT
@@ -17,8 +18,10 @@ def read_state(path):
 
 
 class IES(tk.Toplevel):
-    def __init__(self, parent, model, pst, dest):
+    def __init__(self, parent, model, pst, dest, backend='gpu'):
+        self.backend=backend
         super().__init__(parent)
+        window_icon(self)
         self.title('PEST++ IES   •   Ансамблевая калибровка MODFLOW 6')
         self.transient(parent)
         self.protocol('WM_DELETE_WINDOW', self.close)
@@ -28,7 +31,7 @@ class IES(tk.Toplevel):
         self.pst = tk.StringVar(value=pst)
         self.exe = tk.StringVar(value=find_exe())
         self.dest = tk.StringVar(value=dest or str(ROOT / 'runs'))
-        self.status = tk.StringVar(value='Проверка файлов не запускает PEST++, MODFLOW или CUDA.')
+        self.status = tk.StringVar(value='Проверка файлов не запускает PEST++, MODFLOW или GPU.')
         self.progress = tk.StringVar()
         self.action = tk.StringVar(value='cpu')
         self.persistent = tk.BooleanVar(value=False)
@@ -65,14 +68,17 @@ class IES(tk.Toplevel):
                   ).grid(row=6, column=0, columnspan=3, sticky='w')
         modes = ttk.Frame(body)
         modes.grid(row=7, column=0, columnspan=3, sticky='ew', pady=10)
-        for key, label in [('cpu', 'CPU'), ('gpu', 'GPU'), ('compare', 'Сравнить CPU и GPU последовательно')]:
+        for key, label in [('cpu', 'CPU'), ('gpu', 'Radeon OpenCL' if backend=='opencl' else 'NVIDIA CUDA'), ('compare', 'Сравнить CPU и GPU последовательно')]:
             b = ttk.Radiobutton(modes, text=label, variable=self.action, value=key)
             b.pack(side='left', padx=(0, 12))
             self.locked.append(b)
         reuse = ttk.Checkbutton(body, text='Сохранять контекст CUDA между реализациями (экспериментально, возможен сбой)',
                                 variable=self.persistent)
         reuse.grid(row=8, column=0, columnspan=3, sticky='w')
-        self.locked.append(reuse)
+        if backend=='opencl':
+            reuse.grid_remove()
+        else:
+            self.locked.append(reuse)
         row = ttk.Frame(body)
         row.grid(row=9, column=0, columnspan=3, sticky='ew', pady=(12, 8))
         check = ttk.Button(row, text='Проверить файлы', command=lambda: self.start('check'))
@@ -111,7 +117,7 @@ class IES(tk.Toplevel):
         if self.proc:
             return
         try:
-            cfg = dict(action=action, source=self.model.get(), pst=self.pst.get(), exe=self.exe.get(),
+            cfg = dict(action=action, backend=self.backend, source=self.model.get(), pst=self.pst.get(), exe=self.exe.get(),
                        settings=settings(*(v.get() for v in self.numbers)), persistent=self.persistent.get())
             self.folder, self.proc = launch(cfg, self.dest.get())
         except Exception as exc:
