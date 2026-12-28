@@ -30,7 +30,7 @@ def info(device, key):
     return buf.value.decode(errors="replace").strip()
 
 
-def find_device():
+def compatible_devices():
     ps = (P*32)()
     check(cl.clGetPlatformIDs(len(ps), ps, None))
     for platform in filter(None, ps):
@@ -41,13 +41,18 @@ def find_device():
             vendor = c.c_uint()
             check(cl.clGetDeviceInfo(d, 0x1001, 4, c.byref(vendor), None))
             if vendor.value == 0x1002 and "cl_khr_fp64" in info(d, 0x1030).split():
-                return d
+                yield d
+
+
+def find_device():
+    for device in compatible_devices():
+        return device
     raise RuntimeError("AMD Radeon GPU with OpenCL FP64 not found. Check the AMD driver.")
 
 
 class Radeon:
-    def __init__(self, source="opencl_solver.cl"):
-        d = find_device()
+    def __init__(self, source="opencl_solver.cl", *, device=None):
+        d = find_device() if device is None else device
         name = info(d, 0x102b)
         board = info(d, 0x4038) if "cl_amd_device_attribute_query" in info(d, 0x1030) else "AMD"
         self.device = f"{board} ({name})"

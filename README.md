@@ -1,5 +1,7 @@
 # MODFLOW 6 CUDA · PEST GPU
 
+**[Кнопка GPU для ModelMuse 5.5](modelmuse/README.md)** · Запустите `Start-ModelMuse-GPU.cmd`, чтобы рассчитать сохранённый проект MODFLOW 6 на NVIDIA или AMD Radeon. [Как устроен решатель и на чьих работах он основан](docs/FOUNDATIONS.md).
+
 **26 декабря 2026 года** · [История изменений](CHANGELOG.md) · [Настройка Newton и Radeon, замеры и ограничения](docs/NEWTON.md) · [PEST++ IES](docs/IES.md)
 
 Обновлённый решатель CUDA повторно использует многосеточную иерархию на поддерживаемых моделях DISV. Для частичной сборки матрицы на GPU запустите `Start-Newton-CUDA.cmd`. Чтобы сохранить буферы между реализациями IES, включите сохранение контекста CUDA. Обе опции экспериментальные.

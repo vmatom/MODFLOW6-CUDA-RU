@@ -28,19 +28,19 @@ def vector(lib,name):
     return ptr.value,size.value//8
 
 
-def main(opencl=False, *, newton_workspace=None):
+def main(opencl=False, *, newton_workspace=None, opencl_device=None, library=None):
     out=Path.cwd().parent
     models=json.loads((out/'manifest.json').read_text())['models']
     disv=not opencl and models[0]['grid']=='DISV6' and len(models)==1
     use_wet=disv and os.environ.get('MF6_WET_ASSEMBLY','1')!='0'
     newton_enabled=disv and os.environ.get('MF6_NEWTON_ASSEMBLY','0')=='1'
-    dll=APP.parent/'app/build/windows/libmf6.dll'
+    dll=library or APP.parent/'app/build/windows/libmf6.dll'
     lib=ct.CDLL(str(dll))
     lib.register_solver.argtypes=[Hook]
     lib.register_solver.restype=None
     if opencl:
         from opencl_amd import Radeon
-        amd=Radeon()
+        amd=Radeon(device=opencl_device)
         device=amd.device
     else:
         import torch

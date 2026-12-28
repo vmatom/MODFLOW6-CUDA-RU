@@ -18,7 +18,7 @@ def main():
     for name in ("README.md", "LICENSING.md"):
         if "GPL-3.0-only" not in (ROOT / name).read_text("utf8"):
             raise ValueError(f"Нет уведомления о лицензии в {name}")
-    for folder in ("app", "tools", "native", "tests"):
+    for folder in ("app", "tools", "native", "tests", "modelmuse"):
         for source in (ROOT / folder).rglob("*.py"):
             compile(source.read_text("utf-8"), source.name, "exec")
     refs = json.loads((ROOT / "tools/reference-sha256.json").read_text("ascii"))
@@ -95,6 +95,7 @@ def main():
                  "licenses/MODFLOW6-DISCLAIMER.md", "licenses/LGPL-2.1.txt"):
         if not (ROOT / path).stat().st_size:
             raise ValueError(f"Пустой файл {path}")
+    subprocess.run([sys.executable, "-B", "-X", "utf8", str(ROOT / "modelmuse/tests/test_selection.py")], check=True)
     subprocess.run([sys.executable, "-B", "-X", "utf8", str(ROOT / "tests/test_profiles.py")], check=True)
     print("Синтаксис, исходники, уведомления и контрольные суммы утилит проверены.")
 
