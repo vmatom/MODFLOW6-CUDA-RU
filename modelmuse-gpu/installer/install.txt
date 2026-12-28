@@ -1,0 +1,10 @@
+ModelMuse GPU 5.5 for Windows x64
+Unofficial preview 1
+
+Setup installs ModelMuse GPU alongside your existing ModelMuse. It leaves your file associations unchanged. No administrator access is required.
+
+Keep an internet connection available. Setup downloads about 2.52 GB of Python packages from PyPI and PyTorch and checks each download against a pinned SHA-256 hash. Allow at least 10 GB of free disk space. Large downloads may take several minutes.
+
+Use an up-to-date graphics driver. This build uses PyTorch with CUDA 12.1. NVIDIA GeForce RTX 3070 Ti has been tested. AMD Radeon OpenCL FP64 support is experimental. The included CUDA profile is not intended for RTX 50 cards.
+
+Use a separate output folder for your first run. Validate the results against your reference model before relying on them.

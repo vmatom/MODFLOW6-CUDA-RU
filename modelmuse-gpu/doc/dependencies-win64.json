@@ -1,0 +1,44 @@
+{
+  "jcl": {
+    "repo": "https://github.com/project-jedi/jcl",
+    "commit": "cf16d5d318d64b712e5afc3124dd2a2ea6c36ced",
+    "sha256": "689659083848b6df9d9e601b36b6754ca56936b549f8769a7492ba6df9f3505c",
+    "url": "https://codeload.github.com/project-jedi/jcl/zip/cf16d5d318d64b712e5afc3124dd2a2ea6c36ced"
+  },
+  "jvcl": {
+    "repo": "https://github.com/project-jedi/jvcl",
+    "commit": "b045b99e132c325a25b28769ae5db1b81b2234ef",
+    "sha256": "cca4eb702ab01640dbd0a938415df30436fc065841db675b98cdd6933015e464",
+    "url": "https://codeload.github.com/project-jedi/jvcl/zip/b045b99e132c325a25b28769ae5db1b81b2234ef"
+  },
+  "jedi": {
+    "repo": "https://github.com/project-jedi/jedi",
+    "commit": "a09411655fb3aef7a095f8c2d10ab8535b277c95",
+    "sha256": "98e698b77200e64c49d932448f4b87ce71683540981dd005340481df863b64ca",
+    "url": "https://codeload.github.com/project-jedi/jedi/zip/a09411655fb3aef7a095f8c2d10ab8535b277c95"
+  },
+  "vt": {
+    "repo": "https://github.com/TurboPack/VirtualTreeView",
+    "commit": "454197a29e488389affd253020c75b642a3ae90c",
+    "sha256": "9e40bc10b5fcc261d4be58a4049ccd49be7d6806bc5f23d33af0de2b3894175a",
+    "url": "https://codeload.github.com/TurboPack/VirtualTreeView/zip/454197a29e488389affd253020c75b642a3ae90c"
+  },
+  "ab": {
+    "repo": "https://github.com/TurboPack/Abbrevia",
+    "commit": "06551ca545b47766e91e0c5434ab29e6e98d8f59",
+    "sha256": "99afb116c9b257ec855ecd8d902d66b1330bd97a84582adba4b526bfbbb6768c",
+    "url": "https://codeload.github.com/TurboPack/Abbrevia/zip/06551ca545b47766e91e0c5434ab29e6e98d8f59"
+  },
+  "gr": {
+    "repo": "https://github.com/graphics32/graphics32",
+    "commit": "b154583e2859280fed665e6399f9a72ff8feadb4",
+    "sha256": "910fa58dcc0a0e04235fc73b4d002fed62e807d8a7d192440b9d2ff3f032b1be",
+    "url": "https://codeload.github.com/graphics32/graphics32/zip/b154583e2859280fed665e6399f9a72ff8feadb4"
+  },
+  "gl": {
+    "repo": "https://github.com/glscene/GLScene",
+    "commit": "0d761dcb6cd48b90307cba20032f6ee8746c7a24",
+    "sha256": "eba2ae4b1040e893355fab050bea503f76b37155d97a29f88f4c1fd9d1f7b968",
+    "url": "https://codeload.github.com/glscene/GLScene/zip/0d761dcb6cd48b90307cba20032f6ee8746c7a24"
+  }
+}

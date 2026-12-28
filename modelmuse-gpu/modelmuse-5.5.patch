@@ -1,0 +1,758 @@
+diff --git a/src/ModelMuse/frmGoPhastUnit.dfm b/src/ModelMuse/frmGoPhastUnit.dfm
+--- a/src/ModelMuse/frmGoPhastUnit.dfm
++++ b/src/ModelMuse/frmGoPhastUnit.dfm
+@@ -332,7 +332,7 @@
+     TabOrder = 0
+     OnMouseMove = pnlLowerRightMouseMove
+     object tbarEdit: TToolBar
+-      Left = 183
++      Left = 223
+       Top = 2
+       Width = 146
+       Height = 28
+@@ -389,11 +389,11 @@
+     object tbarFile: TToolBar
+       Left = 11
+       Top = 2
+-      Width = 159
++      Width = 199
+       Height = 28
+       ButtonHeight = 23
+       Caption = 'File'
+-      Constraints.MinWidth = 159
++      Constraints.MinWidth = 199
+       DisabledImages = ilDisabledImageList
+       DragMode = dmAutomatic
+       Images = ilImageList
+@@ -487,9 +487,22 @@
+         Action = acExportImage
+         OnMouseMove = pnlLowerRightMouseMove
+       end
++      object btnRunGPU: TSpeedButton
++        Left = 152
++        Top = 0
++        Width = 40
++        Height = 23
++        Hint = 'Run MODFLOW 6 on a GPU'
++        Enabled = False
++        Flat = True
++        ParentShowHint = False
++        ShowHint = True
++        OnClick = btnRunGPUClick
++        OnMouseMove = pnlLowerRightMouseMove
++      end
+     end
+     object tbarEditScreenObjects: TToolBar
+-      Left = 342
++      Left = 382
+       Top = 2
+       Width = 225
+       Height = 28
+diff --git a/src/ModelMuse/frmGoPhastUnit.pas b/src/ModelMuse/frmGoPhastUnit.pas
+--- a/src/ModelMuse/frmGoPhastUnit.pas
++++ b/src/ModelMuse/frmGoPhastUnit.pas
+@@ -14,7 +14,7 @@
+ 
+ interface
+ 
+-uses System.UITypes,
++uses System.UITypes, Vcl.Buttons,
+   Windows, Messages, SysUtils, Types, Classes, Graphics, Controls, Forms,
+   Dialogs, StdCtrls, ComCtrls, ExtCtrls, Menus, ActnList, StdActns, FastGEO,
+   ImgList, RbwRuler, ScreenObjectUnit, PhastGridUnit, frmCustomGoPhastUnit,
+@@ -344,6 +344,7 @@
+     dlgSaveMt3dms: TSaveDialog;
+     miRunMt3dms: TMenuItem;
+     btnRunModel: TJvArrowButton;
++    btnRunGPU: TSpeedButton;
+     acExportZoneBudget: TAction;
+     pmExportModel: TPopupMenu;
+     miExportModpathPopUp: TMenuItem;
+@@ -741,6 +742,7 @@
+     procedure sdFootprintClose(Sender: TObject);
+     procedure acModflow6ActiveExecute(Sender: TObject);
+     procedure acRunModflow6Execute(Sender: TObject);
++    procedure btnRunGPUClick(Sender: TObject);
+     procedure acRipPlantGroupsExecute(Sender: TObject);
+     procedure acSutra30ActiveExecute(Sender: TObject);
+     procedure acOutlineToShapefileExecute(Sender: TObject);
+@@ -803,6 +805,8 @@
+     FOtherSplitterMoving: Boolean;
+     FSynchronizeCount: integer;
+     FRunModflowForm: TfrmRunModflow;
++    FLastGpuId: string;
++    FGpuExportDialog: Boolean;
+     FRunModpathForm: TfrmRunModpath;
+     FRunZoneBudgetForm: TfrmRunZoneBudget;
+     FRunModflow: Boolean;
+@@ -2149,6 +2153,7 @@
+ {$WARN SYMBOL_PLATFORM OFF}
+ 
+ uses
++  ModelMuseGpuUnit, frmGpuDeviceUnit,
+   {$IFDEF Win64}
+   GR32_Blend,
+   {$ENDIF}
+@@ -2903,7 +2908,7 @@
+     MostRecentlyUsed.Capacity := 4;
+     {FileNewExecute creates a new model.}
+     sdSaveDialog.FileName := '';
+-    Caption := StrModelName;
++    Caption := StrModelName + ' GPU';
+ 
+     // Clear the undo stack before clearing deleted data sets because
+     // copies of TScreenObjects that are in the undo stack may need
+@@ -3020,7 +3025,7 @@
+     SynchronizeViews(vdTop);
+     frame3DView.SetDefaultOrientation;
+     EnableInvertSelection;
+-    Application.Title := StrModelName;
++    Application.Title := StrModelName + ' GPU';
+   end;
+   EnableDeleteImage;
+ end;
+@@ -3607,6 +3612,7 @@
+   HelpFileName: string;
+ begin
+   inherited;
++  SetGpuGlyph(btnRunGPU);
+   FDataSetsExpanded := TDictionary<string, Boolean>.Create;
+   FObjectsExpanded := TDictionary<string, Boolean>.Create;
+   FDataSetsPosition.Create(Point(0,0));
+@@ -3707,7 +3713,7 @@
+     FCreateArchive := True;
+     FCreateArchiveSet := False;
+ //    Application.HelpFile := ChangeFileExt(Application.ExeName, '.chm');
+-    Caption := StrModelName;
++    Caption := StrModelName + ' GPU';
+     miHint := TMenuItemHint.Create(self);
+ 
+     ExistingColumnSelectionCellColor := frameSideView.ModelCube.SelectionColor;
+@@ -3722,7 +3728,7 @@
+     Popupparent := nil;
+     HelpFileName := IncludeTrailingPathDelimiter(ExtractFileDir(Application.ExeName));
+     HelpFileName := IncludeTrailingPathDelimiter(HelpFileName + 'Help');
+-    HelpFileName := HelpFileName + ExtractFileName(Application.ExeName);
++    HelpFileName := HelpFileName + 'ModelMuse.chm';
+     Application.HelpFile := ChangeFileExt(HelpFileName, '.chm');
+     CanEdit := True;
+     // Visual CLX patch version 3.10 doesn't work.
+@@ -4597,6 +4603,7 @@
+   acRunModflowCfp.Enabled := PhastModel.ModelSelection = msModflowCfp;
+   acRunFootprint.Enabled := PhastModel.ModelSelection = msFootPrint;
+   acRunModflow6.Enabled := PhastModel.ModelSelection = msModflow2015;
++  btnRunGPU.Enabled := acRunModflow6.Enabled;
+   actImportDisv.Enabled := PhastModel.ModelSelection = msModflow2015;
+   actVOROGRIDGEN.Enabled := PhastModel.ModelSelection = msModflow2015;
+ 
+@@ -11849,7 +11856,7 @@
+     WriteIniFile;
+     Screen.Cursor := crDefault;
+   end;
+-  Application.Title := ExtractFileName(FileName) + ' ' + StrModelName;
++  Application.Title := ExtractFileName(FileName) + ' ' + StrModelName + ' GPU';
+   FSaveTime := Now;
+ end;
+ 
+@@ -12343,7 +12350,7 @@
+ 
+ 
+         sdSaveDialog.FileName := FileName;
+-        Caption := StrModelName + ': ' + FileName;
++        Caption := StrModelName + ' GPU' + ': ' + FileName;
+       finally
+         FreeAndNil(FFileStream);
+         FreeAndNil(frmFileProgress);
+@@ -12382,7 +12389,7 @@
+ 
+       EnableExportHeadObs(nil);
+ 
+-      Application.Title := ExtractFileName(FileName) + ' ' + StrModelName;
++      Application.Title := ExtractFileName(FileName) + ' ' + StrModelName + ' GPU';
+       InvalidateImage32AllViews;
+ 
+       TopDiscretizationChanged := True;
+@@ -12526,7 +12533,7 @@
+       Exit;
+     end;
+     acFileSaveExecute(Sender);
+-    Caption := StrModelName + ': ' + sdSaveDialog.FileName;
++    Caption := StrModelName + ' GPU' + ': ' + sdSaveDialog.FileName;
+     sdPhastInput.FileName := ChangeFileExt(sdSaveDialog.FileName,
+       sdPhastInput.DefaultExt);
+     sdModflowInput.FileName :=
+@@ -13134,6 +13141,18 @@
+   else
+   begin
+     FRunModflowForm.comboModelSelection.Visible := False;
++  end;
++  if FGpuExportDialog then
++  begin
++    FRunModflowForm.cbRun.Caption := 'Run on GPU';
++    FRunModflowForm.cbRun.Checked := True;
++    FRunModflowForm.cbRun.Enabled := False;
++    FRunModflowForm.cbModpath.Checked := False;
++    FRunModflowForm.cbModpath.Enabled := False;
++    FRunModflowForm.cbForceCBF.Checked := False;
++    FRunModflowForm.cbForceCBF.Enabled := False;
++    FRunModflowForm.cbExportZoneBudget.Checked := False;
++    FRunModflowForm.cbExportZoneBudget.Enabled := False;
+   end;
+ end;
+ 
+@@ -13509,7 +13528,7 @@
+   AParam: TModflowSteadyParameter;
+   PilotPointsUsed: Boolean;
+   PestDirectory: string;
+-  WarningMessage: string;
++  WarningMessage, GpuDevice: string;
+ begin
+   inherited;
+   if FExporting then
+@@ -13518,6 +13537,9 @@
+   end;
+   try
+     FExporting := True;
++    GpuDevice := '';
++    if FGpuExportDialog and (Sender = btnRunGPU) then
++      GpuDevice := FLastGpuId;
+     WarningMessage := ZoneBudgetWarning;
+     if WarningMessage <> '' then
+     begin
+@@ -13619,7 +13641,7 @@
+       // erase the list of model input files to be stored in the archive.
+       PhastModel.ClearModelFiles;
+ 
+-      if not FileExists(PhastModel.ModflowLocation) then
++      if (GpuDevice = '') and not FileExists(PhastModel.ModflowLocation) then
+       begin
+         GetProgramLocations(PhastModel);
+         if not FileExists(PhastModel.ModflowLocation) then
+@@ -13657,7 +13679,7 @@
+         end;
+       end;
+ 
+-      if not ModflowUpToDate then
++      if (GpuDevice = '') and not ModflowUpToDate then
+       begin
+         Exit;
+       end;
+@@ -13773,10 +13795,10 @@
+         try
+           PhastModel.NameFileWriter := NameWriter;
+           PhastModel.SimNameWriter := SimNameWriter;
+-          PhastModel.ExportModflowModel(FileName, FRunModflow,
++          PhastModel.ExportModflowModel(FileName, FRunModflow or (GpuDevice <> ''),
+             PhastModel.MODPATHIsSelected and FRunModpath,
+             PhastModel.MODPATHIsSelected and FCreateNewCompositeBudgetFile,
+-            PhastModel.ZoneBudgetIsSelected and FRunZoneBudget, True);
++            PhastModel.ZoneBudgetIsSelected and FRunZoneBudget, True, GpuDevice);
+         finally
+           NameWriter.Free;
+           PhastModel.NameFileWriter := nil;
+@@ -14776,6 +14798,34 @@
+ //
+ //  end;
+ //  sdFootprint.FileName :=
++end;
++
++procedure TfrmGoPhast.btnRunGPUClick(Sender: TObject);
++var
++  SavedRun, SavedModpath, SavedBudget, SavedComposite: Boolean;
++  SavedSelection: Integer;
++begin
++  if FExporting or not acRunModflow6.Enabled
++    or (PhastModel.ModelSelection <> msModflow2015) then Exit;
++  if not TfrmGpuDevice.Choose(Self, FLastGpuId) then Exit;
++  // The export dialog normally remembers the checkboxes. A GPU run is local
++  // to this click and must leave those CPU defaults intact, even on Cancel.
++  SavedSelection := FRunModelSelection;
++  SavedRun := FRunModflow;
++  SavedModpath := FRunModpath;
++  SavedBudget := FRunZoneBudget;
++  SavedComposite := FCreateNewCompositeBudgetFile;
++  FGpuExportDialog := True;
++  try
++    miExportModflowClick(btnRunGPU);
++  finally
++    FGpuExportDialog := False;
++    FRunModelSelection := SavedSelection;
++    FRunModflow := SavedRun;
++    FRunModpath := SavedModpath;
++    FRunZoneBudget := SavedBudget;
++    FCreateNewCompositeBudgetFile := SavedComposite;
++  end;
+ end;
+ 
+ procedure TfrmGoPhast.acRunModflow6Execute(Sender: TObject);
+diff --git a/src/ModelMuse/PhastModelUnit.pas b/src/ModelMuse/PhastModelUnit.pas
+--- a/src/ModelMuse/PhastModelUnit.pas
++++ b/src/ModelMuse/PhastModelUnit.pas
+@@ -2618,7 +2618,7 @@
+     // @name exports the input files for MODFLOW and optionally runs MODFLOW.
+     procedure ExportModflowModel(const FileName: string;
+       RunModel, ExportModpath, NewBudgetFileForModpath, ExportZoneBudget,
+-      ShowWarning: boolean);
++      ShowWarning: boolean; const GpuDevice: string = '');
+     procedure InvalidateAllDynamicLists;
+     procedure ExportWellCsv(const FileName: string);
+     procedure ExportModpathModel(FileName: string;
+@@ -5425,7 +5425,7 @@
+ 
+ implementation
+ 
+-uses Dialogs, OpenGL12x, Math, frmGoPhastUnit, UndoItems,
++uses ModelMuseGpuUnit, Dialogs, OpenGL12x, Math, frmGoPhastUnit, UndoItems,
+   frmColorsUnit, GIS_Functions, ModflowDrtUnit, CustomModflowWriterUnit,
+   ModflowDiscretizationWriterUnit, ModflowBasicWriterUnit,
+   ModflowMultiplierZoneWriterUnit, ModflowCHD_WriterUnit, ModflowPCG_WriterUnit,
+@@ -43871,7 +43871,8 @@
+ end;
+ 
+ procedure TCustomModel.ExportModflowModel(const FileName: string; RunModel,
+-  ExportModpath, NewBudgetFileForModpath, ExportZoneBudget, ShowWarning: boolean);
++  ExportModpath, NewBudgetFileForModpath, ExportZoneBudget, ShowWarning: boolean;
++  const GpuDevice: string);
+ var
+   NumberOfSteps: Integer;
+   BatchFileLocation: string;
+@@ -43880,7 +43881,7 @@
+ begin
+   PestTemplateLines.Clear;
+   KrigfactorsScriptLines.Clear;
+-  if ExtractFileName(ModflowLocation) = 'MF2005_Importer.exe' then
++  if (GpuDevice = '') and (ExtractFileName(ModflowLocation) = 'MF2005_Importer.exe') then
+   begin
+     Beep;
+     MessageDlg(StrMF2005ImporterexeIsNot, mtError, [mbOK], 0);
+@@ -43994,7 +43995,29 @@
+ 
+       if RunModel then
+       begin
+-        RunAProgram('"' + BatchFileLocation + '"');
++        if GpuDevice = '' then
++          RunAProgram('"' + BatchFileLocation + '"')
++        else
++        begin
++          // The MF6 writer just copied its first simulation to mfsim.nam.
++          // Never launch an older file after a failed or cancelled export.
++          if frmErrorsAndWarnings.HasExportErrors then
++          begin
++            MessageDlg('GPU run cancelled. Review the model export errors.', mtError, [mbOK], 0);
++            Exit;
++          end;
++          if (ModelSelection <> msModflow2015) or (SimNameWriter = nil)
++            or (SimNameWriter.SimFileNameCount <> 1) then
++          begin
++            MessageDlg('The GPU button requires one MODFLOW 6 simulation.', mtError, [mbOK], 0);
++            Exit;
++          end;
++          try
++            StartGpuRun(ExtractFileDir(ExpandFileName(FileName)), GpuDevice);
++          except
++            on E: Exception do MessageDlg(E.Message, mtError, [mbOK], 0);
++          end;
++        end;
+       end;
+     finally
+       InvalidateAllDynamicLists;
+diff --git a/src/ModelMuse/frmErrorsAndWarningsUnit.pas b/src/ModelMuse/frmErrorsAndWarningsUnit.pas
+--- a/src/ModelMuse/frmErrorsAndWarningsUnit.pas
++++ b/src/ModelMuse/frmErrorsAndWarningsUnit.pas
+@@ -180,6 +180,7 @@
+     { Private declarations }
+   public
+     function HasMessages: boolean;
++    function HasExportErrors: Boolean;
+     { TODO -cRefactor : Consider replacing Model with an interface. }
+     // @name is used to add a new error message to @classname.
+     // Root is the type of error, Error is the specific cell to which the
+@@ -796,6 +797,11 @@
+   end;
+ end;
+ 
++function TfrmErrorsAndWarnings.HasExportErrors: Boolean;
++begin
++  Result := FErrorModels.Count > 0;
++end;
++
+ function TfrmErrorsAndWarnings.HasMessages: boolean;
+ begin
+   result := (FErrorModels.Count > 0) or (FWarningModels.Count > 0)
+diff --git a/src/ModelMuse/frmProgramLocationsUnit.pas b/src/ModelMuse/frmProgramLocationsUnit.pas
+--- a/src/ModelMuse/frmProgramLocationsUnit.pas
++++ b/src/ModelMuse/frmProgramLocationsUnit.pas
+@@ -329,7 +329,8 @@
+     LocalFileName: string;
+   begin
+     LocalFileName := ExtractFileName(Edit.FileName);
+-    result := LocalFileName <> 'ModelMuse.exe';
++    result := not SameText(LocalFileName, 'ModelMuse.exe')
++      and not SameText(LocalFileName, 'ModelMuse_GPU.exe');
+     if result then
+     begin
+       if Edit = fedTextEditor then
+diff --git a/src/ModelMuse/ModelMuse_GPU.dpr b/src/ModelMuse/ModelMuse_GPU.dpr
+--- a/src/ModelMuse/ModelMuse_GPU.dpr
++++ b/src/ModelMuse/ModelMuse_GPU.dpr
+@@ -1,4 +1,8 @@
+-program ModelMuse;
++program ModelMuse_GPU;
++
++{$IFNDEF WIN64}
++  {$MESSAGE FATAL 'ModelMuse GPU requires the Windows 64-bit target.'}
++{$ENDIF}
+ 
+ {$EXCESSPRECISION OFF}
+ 
+@@ -20,18 +24,15 @@
+ //  {$IFDEF Debug}
+ //  {$ENDIF}
+ 
+-{#BACKUP ModelMuse.mes}
++{#BACKUP ModelMuse_GPU.mes}
+ 
+ uses
+   FastMM4 in 'FastMM4.pas',
+-  madExcept,
+-  madLinkDisAsm,
+-  madListHardware,
+-  madListProcesses,
+-  madListModules,
+   TempFiles in 'TempFiles.pas',
+   Forms,
+   HTMLHelpViewer,
++  ModelMuseGpuUnit in 'ModelMuseGpuUnit.pas',
++  frmGpuDeviceUnit in 'frmGpuDeviceUnit.pas' {frmGpuDevice},
+   frmGoPhastUnit in 'frmGoPhastUnit.pas' {frmGoPhast},
+   AbstractGridUnit in 'AbstractGridUnit.pas',
+   AbstractTypedList in 'AbstractTypedList.pas',
+diff --git a/src/ModelMuse/ModelMuse_GPU.dproj b/src/ModelMuse/ModelMuse_GPU.dproj
+--- a/src/ModelMuse/ModelMuse_GPU.dproj
++++ b/src/ModelMuse/ModelMuse_GPU.dproj
+@@ -1,7 +1,7 @@
+ ﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+     <PropertyGroup>
+-        <ProjectGuid>{DBACE99F-0221-4660-936F-15A30233FA90}</ProjectGuid>
+-        <MainSource>ModelMuse.dpr</MainSource>
++        <ProjectGuid>{77D87B49-089C-4C80-84EF-058FA3287B8D}</ProjectGuid>
++        <MainSource>ModelMuse_GPU.dpr</MainSource>
+         <Base>True</Base>
+         <Config Condition="'$(Config)'==''">Release</Config>
+         <AppType>Application</AppType>
+@@ -10,7 +10,7 @@
+         <ProjectVersion>20.4</ProjectVersion>
+         <Platform Condition="'$(Platform)'==''">Win64</Platform>
+         <TargetedPlatforms>3</TargetedPlatforms>
+-        <ProjectName Condition="'$(ProjectName)'==''">ModelMuse</ProjectName>
++        <ProjectName Condition="'$(ProjectName)'==''">ModelMuse_GPU</ProjectName>
+     </PropertyGroup>
+     <PropertyGroup Condition="'$(Config)'=='Base' or '$(Base)'!=''">
+         <Base>true</Base>
+@@ -76,7 +76,7 @@
+         <BRCC_Defines>ModelMuse;$(BRCC_Defines)</BRCC_Defines>
+         <DCC_MaxStackSize>8388608</DCC_MaxStackSize>
+         <VerInfo_MajorVer>5</VerInfo_MajorVer>
+-        <DCC_ExeOutput>.\$(Config)\$(Platform)</DCC_ExeOutput>
++        <DCC_ExeOutput>..\..\bin</DCC_ExeOutput>
+         <VerInfo_Locale>1033</VerInfo_Locale>
+         <VerInfo_Keys>FileVersion=5.5.0.0;ProductVersion=5.4.0.14</VerInfo_Keys>
+         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
+@@ -85,10 +85,13 @@
+         <Icon_MainIcon>ModelMuse_Icon2.ico</Icon_MainIcon>
+         <DCC_ImageBase>00400000</DCC_ImageBase>
+         <DCC_MapFile>3</DCC_MapFile>
+-        <DCC_UsePackage>vcl;rtl;vclx;vclactnband;xmlrtl;VclSmp;vclimg;svnui;svn;bdertl;TeeUI;TeeDB;Tee;vcldb;dbrtl;vcldbx;vcltouch;dsnap;dsnapcon;vclib;ibxpress;adortl;IndyCore;IndySystem;IndyProtocols;inet;intrawebdb_110_150;Intraweb_110_150;vclie;inetdb;webdsnap;websnap;inetdbbde;inetdbxpress;soaprtl;vclribbon;DbxCommonDriver;DBXInterBaseDriver;DBXMySQLDriver;dbexpress;dbxcds;DbxClientDriver;AzureCloud;MostRecentFilesXE;QuadTreePkgXE;RbwControllerPackageXE;RbwDataGridPkgXE;DynamicCursorXEPkg;RbwEditPkgXE;RbwParserPkgXE;RbwRulerPkgXE;XBasePkgXE;VirtualTreesR;GR32_DSGN_RSXE1;GR32_RSXE1;ZoomBox2PkgXE;ButtonEditPkgXE;ModelCubeXEPkg;VGlWidgetXEPkg;AdeXEPkg;GLScene_RunTime;addbtn95_DXEpkg;RbwRadioGroupPkgXE;datagridPkgXE;GsMemoPropXE;GsMemoXE;SynEdit_RXE;madBasic_;madDisAsm_;madExcept_;JclVcl;Jcl;JvCore;JvSystem;JvStdCtrls;JvAppFrm;JvBands;JvDB;JvDlgs;JvBDE;JvControls;JvCmp;JvCrypt;JvCustom;JvDocking;JvDotNetCtrls;JvGlobus;JvHMI;JvJans;JvManagedThreads;JvMM;JvNet;JvPageComps;JvPascalInterpreter;JclDeveloperTools;JvPluginSystem;JvPrintPreview;JvRuntimeDesign;JvTimeFramework;JvWizards;JvXPCtrls;$(DCC_UsePackage)</DCC_UsePackage>
+-        <DCC_UnitSearchPath>$(BDS)\lib\Debug;$(BDS)\Lib\Debug\Indy10;C:\ModelingTools\ModelMuse\JediMath;C:\ModelingTools\ModelMuse\FastCode;D:\ModelingTools\ModelMuse\JediMath;D:\ModelingTools\ModelMuse\FastCode;$(DCC_UnitSearchPath)</DCC_UnitSearchPath>
++        <DCC_UsePackage>;$(DCC_UsePackage)</DCC_UsePackage>
++        <DCC_IncludePath>..\..\lib\jcl\source\include;..\..\lib\jcl\source\common;..\..\lib\jcl\source\windows;..\..\lib\jcl\source\vcl;..\..\lib\jvcl\common;..\..\lib\jvcl\run;..\..\lib\jvcl\resources;..\..\lib\vt\Source;..\..\lib\vt\Resources;..\..\lib\ab\source;..\..\lib\gr\Source;..\..\lib\gl\Source;..\..\lib\gl\Resources;$(DCC_IncludePath)</DCC_IncludePath>
++        <DCC_ResourcePath>..\..\lib\jcl\source\include;..\..\lib\jcl\source\common;..\..\lib\jcl\source\windows;..\..\lib\jcl\source\vcl;..\..\lib\jvcl\common;..\..\lib\jvcl\run;..\..\lib\jvcl\resources;..\..\lib\vt\Source;..\..\lib\vt\Resources;..\..\lib\ab\source;..\..\lib\gr\Source;..\..\lib\gl\Source;..\..\lib\gl\Resources;$(DCC_ResourcePath)</DCC_ResourcePath>
++        <DCC_ObjPath>..\..\lib\jcl\source\include;..\..\lib\jcl\source\common;..\..\lib\jcl\source\windows;..\..\lib\jcl\source\vcl;..\..\lib\jvcl\common;..\..\lib\jvcl\run;..\..\lib\jvcl\resources;..\..\lib\vt\Source;..\..\lib\vt\Resources;..\..\lib\ab\source;..\..\lib\gr\Source;..\..\lib\gl\Source;..\..\lib\gl\Resources;$(DCC_ObjPath)</DCC_ObjPath>
++        <DCC_UnitSearchPath>..\..\lib\jcl\source\include;..\..\lib\jcl\source\common;..\..\lib\jcl\source\windows;..\..\lib\jcl\source\vcl;..\..\lib\jvcl\common;..\..\lib\jvcl\run;..\..\lib\jvcl\resources;..\..\lib\vt\Source;..\..\lib\vt\Resources;..\..\lib\ab\source;..\..\lib\gr\Source;..\..\lib\gl\Source;..\..\lib\gl\Resources;$(ModelMuseLibraries);.\JediMath;.\JediMath\Basics;..\MF6InputReader;..\Components\addbtn95;..\Components\ade;..\Components\ButtonEdit;..\Components\datagrid;..\Components\GLWidget;..\Components\GraphicEX;..\Components\MMJLabel;..\Components\ModelCube;..\Components\QMostRecentlyUsedFiles;..\Components\Quadtree;..\Components\QZoomBox2;..\Components\RbwController;..\Components\RbwDataGrid;..\Components\RbwDynamicCursor;..\Components\RbwEdit;..\Components\RbwParser;..\Components\RbwRollup;..\Components\RbwRuler;..\Components\xbase;..\Components\xyGraph;$(DCC_UnitSearchPath)</DCC_UnitSearchPath>
+         <DCC_RangeChecking>true</DCC_RangeChecking>
+-        <DCC_Define>AutoPatchRTL;LogMemoryLeakDetailToFile;madExcept;UseFastGeo;VCL;C:\jvcl\jvcl\run;$(DCC_Define)</DCC_Define>
++        <DCC_Define>AutoPatchRTL;LogMemoryLeakDetailToFile;UseFastGeo;VCL;$(DCC_Define)</DCC_Define>
+         <DCC_GenerateStackFrames>true</DCC_GenerateStackFrames>
+         <DCC_K>false</DCC_K>
+         <DCC_N>true</DCC_N>
+@@ -97,7 +100,7 @@
+         <DCC_SymbolReferenceInfo>1</DCC_SymbolReferenceInfo>
+         <DCC_IntegerOverflowCheck>true</DCC_IntegerOverflowCheck>
+         <DCC_E>false</DCC_E>
+-        <SanitizedProjectName>ModelMuse</SanitizedProjectName>
++        <SanitizedProjectName>ModelMuse_GPU</SanitizedProjectName>
+         <DCC_DcuOutput>.\$(Config)\$(Platform)</DCC_DcuOutput>
+         <VerInfo_MinorVer>5</VerInfo_MinorVer>
+     </PropertyGroup>
+@@ -115,24 +118,23 @@
+     </PropertyGroup>
+     <PropertyGroup Condition="'$(Cfg_1)'!=''">
+         <DCC_LocalDebugSymbols>false</DCC_LocalDebugSymbols>
+-        <DCC_Define>RELEASE;ApprovedSoftware;$(DCC_Define)</DCC_Define>
++        <DCC_Define>RELEASE;$(DCC_Define)</DCC_Define>
+         <DCC_SymbolReferenceInfo>0</DCC_SymbolReferenceInfo>
+         <DCC_DebugInformation>0</DCC_DebugInformation>
+         <BRCC_Defines>MF2015;$(BRCC_Defines)</BRCC_Defines>
+     </PropertyGroup>
+     <PropertyGroup Condition="'$(Cfg_1_Win32)'!=''">
+         <DCC_LocalDebugSymbols>true</DCC_LocalDebugSymbols>
+-        <DCC_ExeOutput>.\$(Config)\$(Platform)</DCC_ExeOutput>
++        <DCC_ExeOutput>..\..\bin</DCC_ExeOutput>
+         <BT_BuildType>Debug</BT_BuildType>
+         <DCC_DebugInformation>2</DCC_DebugInformation>
+         <Manifest_File>$(BDS)\bin\default_app.manifest</Manifest_File>
+     </PropertyGroup>
+     <PropertyGroup Condition="'$(Cfg_1_Win64)'!=''">
+-        <BRCC_IncludePath>D:\jedi\jcl\jcl\lib\d16\win64;$(BRCC_IncludePath)</BRCC_IncludePath>
+         <DCC_LocalDebugSymbols>true</DCC_LocalDebugSymbols>
+         <BT_BuildType>Debug</BT_BuildType>
+         <DCC_DebugInformation>2</DCC_DebugInformation>
+-        <DCC_ExeOutput>.\$(Config)\$(Platform)</DCC_ExeOutput>
++        <DCC_ExeOutput>..\..\bin</DCC_ExeOutput>
+     </PropertyGroup>
+     <PropertyGroup Condition="'$(Cfg_4_Win32)'!=''">
+         <Manifest_File>$(BDS)\bin\default_app.manifest</Manifest_File>
+@@ -144,11 +146,11 @@
+         <DCC_Optimize>false</DCC_Optimize>
+         <DCC_RemoteDebug>true</DCC_RemoteDebug>
+         <DCC_UseMSBuildExternally>false</DCC_UseMSBuildExternally>
+-        <DCC_UnitSearchPath>C:\ModelingTools\ModelMuse;$(DCC_UnitSearchPath)</DCC_UnitSearchPath>
++        <DCC_UnitSearchPath>.;$(DCC_UnitSearchPath)</DCC_UnitSearchPath>
+     </PropertyGroup>
+     <PropertyGroup Condition="'$(Cfg_2_Win32)'!=''">
+         <BRCC_Defines>STR_Package;Mt3dUSGS;$(BRCC_Defines)</BRCC_Defines>
+-        <DCC_ExeOutput>.\$(Config)\$(Platform)</DCC_ExeOutput>
++        <DCC_ExeOutput>..\..\bin</DCC_ExeOutput>
+         <BT_BuildType>Debug</BT_BuildType>
+         <DCC_DcuOutput>.\$(Config)\$(Platform)</DCC_DcuOutput>
+         <DCC_UseMSBuildExternally>false</DCC_UseMSBuildExternally>
+@@ -166,6 +168,10 @@
+         </DelphiCompile>
+         <DCCReference Include="FastMM4.pas"/>
+         <DCCReference Include="TempFiles.pas"/>
++        <DCCReference Include="ModelMuseGpuUnit.pas"/>
++        <DCCReference Include="frmGpuDeviceUnit.pas">
++            <Form>frmGpuDevice</Form>
++        </DCCReference>
+         <DCCReference Include="frmGoPhastUnit.pas">
+             <Form>frmGoPhast</Form>
+         </DCCReference>
+@@ -2388,6 +2394,7 @@
+             <FormType>dfm</FormType>
+         </DCCReference>
+         <None Include="ModelMuse.todo"/>
++        <None Include="ModelMuse_GPU.todo"/>
+         <BuildConfiguration Include="Base">
+             <Key>Base</Key>
+         </BuildConfiguration>
+@@ -2412,7 +2419,7 @@
+         <BorlandProject>
+             <Delphi.Personality>
+                 <Source>
+-                    <Source Name="MainSource">ModelMuse.dpr</Source>
++                    <Source Name="MainSource">ModelMuse_GPU.dpr</Source>
+                 </Source>
+                 <VersionInfo>
+                     <VersionInfo Name="IncludeVerInfo">True</VersionInfo>
+@@ -2445,15 +2452,14 @@
+                 <Platform value="Win64">True</Platform>
+             </Platforms>
+             <Deployment Version="5">
+-                <DeployFile LocalName="Beta\Win32\ModelMuse.exe" Configuration="Beta" Class="ProjectOutput"/>
+-                <DeployFile LocalName="Beta\Win64\ModelMuse.exe" Configuration="Beta" Class="ProjectOutput"/>
+-                <DeployFile LocalName="Debug\Win32\ModelMuse.exe" Configuration="Debug" Class="ProjectOutput"/>
+-                <DeployFile LocalName="Debug\Win32\ModelMuse.exe" Configuration="Debug" Class="ProjectOutput">
+-                    <Platform Name="Win32">
+-                        <RemoteName>ModelMuse.exe</RemoteName>
++                <DeployFile LocalName="..\..\bin\ModelMuse_GPU.exe" Configuration="Release" Class="ProjectOutput">
++                    <Platform Name="Win64">
++                        <RemoteName>ModelMuse_GPU.exe</RemoteName>
+                         <Overwrite>true</Overwrite>
+                     </Platform>
+                 </DeployFile>
++                <DeployFile LocalName="Beta\Win32\ModelMuse_GPU.exe" Configuration="Beta" Class="ProjectOutput"/>
++                <DeployFile LocalName="Beta\Win64\ModelMuse_GPU.exe" Configuration="Beta" Class="ProjectOutput"/>
+                 <DeployFile LocalName="Debug\Win32\ModelMuse.rsm" Configuration="Debug" Class="DebugSymbols"/>
+                 <DeployFile LocalName="Debug\Win32\ModelMuse.rsm" Configuration="Debug" Class="DebugSymbols">
+                     <Platform Name="Win32">
+@@ -2461,10 +2467,10 @@
+                         <Overwrite>true</Overwrite>
+                     </Platform>
+                 </DeployFile>
+-                <DeployFile LocalName="Debug\Win64\ModelMuse.exe" Configuration="Debug" Class="ProjectOutput"/>
+-                <DeployFile LocalName="Debug\Win64\ModelMuse.exe" Configuration="Debug" Class="ProjectOutput">
+-                    <Platform Name="Win64">
+-                        <RemoteName>ModelMuse.exe</RemoteName>
++                <DeployFile LocalName="Debug\Win32\ModelMuse_GPU.exe" Configuration="Debug" Class="ProjectOutput"/>
++                <DeployFile LocalName="Debug\Win32\ModelMuse_GPU.exe" Configuration="Debug" Class="ProjectOutput">
++                    <Platform Name="Win32">
++                        <RemoteName>ModelMuse_GPU.exe</RemoteName>
+                         <Overwrite>true</Overwrite>
+                     </Platform>
+                 </DeployFile>
+@@ -2475,17 +2481,24 @@
+                         <Overwrite>true</Overwrite>
+                     </Platform>
+                 </DeployFile>
++                <DeployFile LocalName="Debug\Win64\ModelMuse_GPU.exe" Configuration="Debug" Class="ProjectOutput"/>
++                <DeployFile LocalName="Debug\Win64\ModelMuse_GPU.exe" Configuration="Debug" Class="ProjectOutput">
++                    <Platform Name="Win64">
++                        <RemoteName>ModelMuse_GPU.exe</RemoteName>
++                        <Overwrite>true</Overwrite>
++                    </Platform>
++                </DeployFile>
+                 <DeployFile LocalName="ModelMuse.todo" Configuration="Beta" Class="ProjectFile"/>
+                 <DeployFile LocalName="ModelMuse.todo" Configuration="Debug" Class="ProjectFile"/>
+                 <DeployFile LocalName="ModelMuse.todo" Configuration="Modflow 6 Beta" Class="ProjectFile"/>
+                 <DeployFile LocalName="ModelMuse.todo" Configuration="Release" Class="ProjectFile"/>
+-                <DeployFile LocalName="Modflow 6 Beta\Win32\ModelMuse.exe" Configuration="Modflow 6 Beta" Class="ProjectOutput"/>
+-                <DeployFile LocalName="Modflow 6 Beta\Win64\ModelMuse.exe" Configuration="Modflow 6 Beta" Class="ProjectOutput"/>
++                <DeployFile LocalName="Modflow 6 Beta\Win32\ModelMuse_GPU.exe" Configuration="Modflow 6 Beta" Class="ProjectOutput"/>
++                <DeployFile LocalName="Modflow 6 Beta\Win64\ModelMuse_GPU.exe" Configuration="Modflow 6 Beta" Class="ProjectOutput"/>
+                 <DeployFile LocalName="ObserverProxyU.PAS" Configuration="Debug" Class="ProjectFile"/>
+                 <DeployFile LocalName="ObserverProxyU.PAS" Configuration="Modflow 6 Beta" Class="ProjectFile"/>
+                 <DeployFile LocalName="ObserverProxyU.PAS" Configuration="Release" Class="ProjectFile"/>
+-                <DeployFile LocalName="Release\Win32\ModelMuse.exe" Configuration="Release" Class="ProjectOutput"/>
+-                <DeployFile LocalName="Release\Win64\ModelMuse.exe" Configuration="Release" Class="ProjectOutput"/>
++                <DeployFile LocalName="Release\Win32\ModelMuse_GPU.exe" Configuration="Release" Class="ProjectOutput"/>
++                <DeployFile LocalName="Release\Win64\ModelMuse_GPU.exe" Configuration="Release" Class="ProjectOutput"/>
+                 <DeployClass Name="AdditionalDebugSymbols">
+                     <Platform Name="OSX32">
+                         <Operation>1</Operation>
+diff --git a/src/ModelMuse/MF_Interface.groupproj b/src/ModelMuse/MF_Interface.groupproj
+--- a/src/ModelMuse/MF_Interface.groupproj
++++ b/src/ModelMuse/MF_Interface.groupproj
+@@ -3,7 +3,7 @@
+         <ProjectGuid>{698574DF-FAF0-43CA-89B0-7E315ECD74A6}</ProjectGuid>
+     </PropertyGroup>
+     <ItemGroup>
+-        <Projects Include="ModelMuse.dproj">
++        <Projects Include="ModelMuse_GPU.dproj">
+             <Dependencies/>
+         </Projects>
+         <Projects Include="..\ModelMonitor\ModelMonitor.dproj">
+@@ -42,13 +42,13 @@
+         </BorlandProject>
+     </ProjectExtensions>
+     <Target Name="ModelMuse">
+-        <MSBuild Projects="ModelMuse.dproj"/>
++        <MSBuild Projects="ModelMuse_GPU.dproj"/>
+     </Target>
+     <Target Name="ModelMuse:Clean">
+-        <MSBuild Projects="ModelMuse.dproj" Targets="Clean"/>
++        <MSBuild Projects="ModelMuse_GPU.dproj" Targets="Clean"/>
+     </Target>
+     <Target Name="ModelMuse:Make">
+-        <MSBuild Projects="ModelMuse.dproj" Targets="Make"/>
++        <MSBuild Projects="ModelMuse_GPU.dproj" Targets="Make"/>
+     </Target>
+     <Target Name="ModelMonitor">
+         <MSBuild Projects="..\ModelMonitor\ModelMonitor.dproj"/>
+diff --git a/src/Components/ButtonEdit/frmTreeUnit.pas b/src/Components/ButtonEdit/frmTreeUnit.pas
+--- a/src/Components/ButtonEdit/frmTreeUnit.pas
++++ b/src/Components/ButtonEdit/frmTreeUnit.pas
+@@ -4,7 +4,7 @@
+ 
+ uses
+   Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms,
+-  Dialogs, VirtualTrees, StdCtrls;
++  Dialogs, VirtualTrees, VirtualTrees.Types, StdCtrls;
+ 
+ type
+   TCanCloseEvent = procedure(Sender: TObject; var CanClose: Boolean) of object;
+diff --git a/src/Components/ButtonEdit/RbwStringTreeCombo.pas b/src/Components/ButtonEdit/RbwStringTreeCombo.pas
+--- a/src/Components/ButtonEdit/RbwStringTreeCombo.pas
++++ b/src/Components/ButtonEdit/RbwStringTreeCombo.pas
+@@ -18,7 +18,7 @@
+ {#BACKUP TreeComboDemo\*.*}
+ 
+ uses
+-  SysUtils, Classes, Controls, StdCtrls, SsButtonEd, VirtualTrees, frmTreeUnit;
++  SysUtils, Classes, Controls, StdCtrls, SsButtonEd, VirtualTrees, VirtualTrees.Types, frmTreeUnit;
+ 
+ type
+ 
+@@ -28,7 +28,9 @@
+     FDropDownHeight: integer;
+     FfrmTree: TfrmTree;
+     FFocusedNode: PVirtualNode;
++    FSelectingText: Boolean;
+     FOnCanClose: TCanCloseEvent;
++    procedure UpdateSelectionText;
+     procedure SetDropDownHeight(const Value: integer);
+     procedure EnsureForm;
+     procedure AssignDefaultGlyph;
+@@ -41,6 +43,7 @@
+     { Protected declarations }
+   public
+     Constructor Create(AnOwner: TComponent); override;
++    property SelectingText: Boolean read FSelectingText;
+     property FocusedNode: PVirtualNode read FFocusedNode write SetFocusedNode;
+     { Public declarations }
+   published
+@@ -184,7 +187,6 @@
+ procedure TRbwStringTreeCombo.DoButtonClick;
+ var
+   APoint: TPoint;
+-  CellText: UnicodeString;
+ begin
+   inherited;
+   EnsureForm;
+@@ -201,18 +203,7 @@
+     if FfrmTree.ShowModal = mrOK then
+     begin
+       FFocusedNode := FTree.FocusedNode;
+-      if FFocusedNode = nil then
+-      begin
+-        Text := '';
+-      end
+-      else
+-      begin
+-        if Assigned(FTree.OnGetText) then
+-        begin
+-          FTree.OnGetText(FTree, FFocusedNode, 0, ttNormal, CellText);
+-          Text := CellText
+-        end;
+-      end;
++      UpdateSelectionText;
+     end;
+   finally
+     FTree.OnMouseDown := FfrmTree.StoredMouseDown;
+@@ -225,15 +216,31 @@
+ end;
+ 
+ procedure TRbwStringTreeCombo.SetFocusedNode(const Value: PVirtualNode);
++begin
++  FFocusedNode := Value;
++  if Assigned(Value) then
++    FTree.Selected[Value] := True;
++  UpdateSelectionText;
++end;
++
++procedure TRbwStringTreeCombo.UpdateSelectionText;
+ var
+   CellText: UnicodeString;
+-begin
+-  FFocusedNode := Value;
+-  FTree.Selected[FFocusedNode] := True;
+-  if Assigned(FTree.OnGetText) then
++  Previous: Boolean;
++begin
++  if FFocusedNode = nil then
++    Text := ''
++  else if Assigned(FTree.OnGetText) then
+   begin
+-    FTree.OnGetText(FTree, FFocusedNode, 0, ttNormal, CellText);
+-    Text := CellText
++    // The editor can request a qualified name while tree rows show short names.
++    Previous := FSelectingText;
++    FSelectingText := True;
++    try
++      FTree.OnGetText(FTree, FFocusedNode, 0, ttNormal, CellText);
++    finally
++      FSelectingText := Previous;
++    end;
++    Text := CellText;
+   end;
+ end;
+ 

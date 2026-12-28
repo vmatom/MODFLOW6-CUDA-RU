@@ -1,0 +1,8 @@
+*.patch text eol=lf -whitespace
+*.pas text eol=lf
+*.dfm text eol=lf
+*.iss text eol=lf
+doc/readme.txt text eol=lf -whitespace
+*.md -whitespace
+installer/notices/* -text -whitespace
+gpu/licenses/* -text -whitespace

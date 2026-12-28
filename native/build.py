@@ -48,7 +48,7 @@ def main():
                     meson.write_text(text, encoding="utf8", newline="\n")
             if args.modelmuse:
                 # Only this private DLL needs the UCRT locale lifetime workaround.
-                run("gcc", "-std=c11", "-O2", "-c", HERE.parent / "modelmuse/src/numeric_locale.c",
+                run("gcc", "-std=c11", "-O2", "-c", HERE.parent / "modelmuse-gpu/gpu/solver/src/numeric_locale.c",
                     "-o", "numeric_locale.o")
                 env["LDFLAGS"] += ' -Wl,--wrap=__imp_setlocale "' + (base / "numeric_locale.o").as_posix() + '"'
             run("meson", "setup", build, src, "--buildtype=release")

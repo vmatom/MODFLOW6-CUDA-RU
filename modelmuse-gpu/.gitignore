@@ -1,0 +1,13 @@
+/.build/
+/bin/
+/dist/
+/lib/
+/gpu/runtime/
+/gpu/solver/*.exe
+/gpu/solver/*.dll
+/src/*
+!/src/ModelMuse/
+/src/ModelMuse/*
+!/src/ModelMuse/frmGpuDeviceUnit.pas
+!/src/ModelMuse/frmGpuDeviceUnit.dfm
+!/src/ModelMuse/ModelMuseGpuUnit.pas
